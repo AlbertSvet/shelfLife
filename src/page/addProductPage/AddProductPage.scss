@@ -1,0 +1,154 @@
+
+$heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
+
+@mixin tablet {
+  @media (min-width: 700px) { @content; }
+}
+
+@mixin desktop {
+  @media (min-width: 1100px) { @content; }
+}
+
+.add-product {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 24px 20px 96px;
+  background: var(--paper);
+
+  @include tablet {
+    max-width: 760px;
+    padding: 32px 24px 110px;
+  }
+
+  @include desktop {
+    max-width: 1180px;
+    padding: 40px 32px 110px;
+  }
+
+  &__header {
+    margin-bottom: 28px;
+  }
+
+  &__title {
+    font-family: $heading-font;
+    font-size: 28px;
+    color: var(--steel);
+
+    @include desktop {
+      font-size: 36px;
+    }
+  }
+
+  &__subtitle {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--mute);
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    @include tablet {
+      max-width: 600px;
+      padding: 28px;
+      border: 1px solid #d3dadd;
+      border-radius: 10px;
+      background: #fff;
+    }
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+
+    label {
+      font-family: $heading-font;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--steel);
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid #cbd3d7;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--steel);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+
+      &:focus {
+        border-color: var(--steel);
+      }
+
+      &::placeholder {
+        color: #a3adb2;
+      }
+    }
+  }
+
+  &__row {
+    display: flex;
+    gap: 14px;
+
+    .add-product__field:first-child {
+      flex: 2;
+    }
+
+    .add-product__field:last-child {
+      flex: 1;
+    }
+  }
+
+  &__submit {
+    min-height: 48px;
+    margin-top: 8px;
+    border: none;
+    border-radius: 7px;
+    background: var(--steel);
+    color: #fff;
+    font-family: $heading-font;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+
+    &:hover {
+      opacity: 0.88;
+    }
+
+    &:active {
+      transform: scale(0.99);
+    }
+  }
+  &__success {
+    color: #198754;
+    background: #e8f5ec;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+&__back {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--steel);
+    text-decoration: none;
+    font-size: 14px;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+}
+
