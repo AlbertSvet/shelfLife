@@ -113,7 +113,9 @@ export default function HomePage() {
         )}
       </div>
 
-      <Link to={dept === ALL ? '/add-product' : `/add-product?dept=${dept}`}>
+      <Link 
+       className="add-product__link"
+      to={dept === ALL ? '/add-product' : `/add-product?dept=${dept}`}>
         + Add Product
       </Link>
     </div>

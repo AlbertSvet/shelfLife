@@ -54,7 +54,7 @@ async function handleSubmit(e: FormEvent<HTMLFormElement>) {
           required
         />
 
-        <button type="submit" className="btn">Sign in</button>
+        <button type="submit" className="login__btn">Sign in</button>
       </form>
 
      

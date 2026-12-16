@@ -18,7 +18,7 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
     padding: 24px 24px 110px;
   }
   @include desktop {
-    max-width: 1180px;
+    max-width: 100%;
     padding: 32px 32px 110px;
   }
 
@@ -95,45 +95,30 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
 }
 
 
-// .row {
-//   display: flex;
-//   align-items: center;
-//   gap: 12px;
-//   padding: 13px 20px 13px 16px;
-//   border-left: 6px solid var(--c);
-//   border-bottom: 1px solid #d3dadd;
-//   background: color-mix(in srgb, var(--c) 7%, #fff);
+.add-product__link{
+  margin-top: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 7px;
+    background: var(--steel);
+    color: #fff;
+    font-family: $heading-font;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: opacity 0.2s;
 
-//   @include tablet {
-//     margin-bottom: 10px;
-//     padding: 15px 22px 15px 18px;
-//     border: 1px solid #d3dadd;
-//     border-left: 6px solid var(--c);
-//     border-radius: 8px;
-//   }
+    &:hover {
+        opacity: 0.88;
+    }
 
-//   &--expired { --c: #c4372b; }
-//   &--soon { --c: #c97f00; }
-
-//   &__main { flex: 1; min-width: 0; }
-//   &__name { display: block; font-size: 17px; font-weight: 600; }
-//   &__place { font-size: 13.5px; color: var(--mute); }
-
-//   &__due {
-//     min-width: 70px;
-//     text-align: right;
-//     color: var(--c);
-
-//     strong {
-//       display: block;
-//       font-family: $heading-font;
-//       font-size: 26px;
-//       line-height: 1;
-//     }
-//     small { font-size: 12.5px; }
-//   }
-// }
-
+    &:active {
+        transform: scale(0.99);
+    }
+}
 
 .row {
   position: relative;

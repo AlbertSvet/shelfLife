@@ -191,7 +191,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         </div>
 
         <button className="add-product__submit" type="submit">
-          + Add product
+          Add product
         </button>
 
       </form>

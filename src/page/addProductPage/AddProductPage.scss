@@ -142,13 +142,18 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
 &__back {
     display: inline-block;
     margin-bottom: 20px;
-    color: var(--steel);
-    text-decoration: none;
+    
+     color: var(--steel);
+    font-family: $heading-font;
     font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s;
 
     &:hover {
-        text-decoration: underline;
+        color: var(--teal);
     }
+  
 }
 }
 
