@@ -1,12 +1,11 @@
-import { useState } from 'react'
 import { Routes, Route, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import './App.scss'
-import Footer from '../footer/footer';
-import Header from '../header/header';
-import LoginPage from '../../page/loginPage/LoginPage';
-import HomePage from '../../page/homePage/HomePage';
-
-import AddProductPage from '../../page/addProductPage/AddProductPage';
+import ProtectedRoute from '../protectedRoute/ProtectedRoute'
+import Footer from '../footer/Footer'
+import Header from '../header/Header'
+import LoginPage from '../../page/loginPage/LoginPage'
+import HomePage from '../../page/homePage/HomePage'
+import AddProductPage from '../../page/addProductPage/AddProductPage'
 
 // Общая обёртка для страниц после входа
 function Layout() {
@@ -20,24 +19,23 @@ function Layout() {
 }
 
 function App() {
-  const [loggedIn, setLoggedIn] = useState(false)
   const navigate = useNavigate()
 
   return (
+
+
+
+
     <Routes>
-      <Route
-        path="/login"
-        element={<LoginPage onLogin={() => { setLoggedIn(true); navigate('/') }} />}
-      />
+      <Route path="/login" element={<LoginPage onLogin={() => navigate('/')} />} />
 
-      {/* Страницы, доступные только после входа */}
-      <Route element={<Layout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/departments" element={<h2>Departments (soon)</h2>} />
-        <Route path="/add-product" element={<AddProductPage />} />
-      </Route>
-      
-
+        <Route element={<ProtectedRoute />}>
+            <Route element={<Layout />}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/departments" element={<h2>Departments (soon)</h2>} />
+                <Route path="/add-product" element={<AddProductPage />} />
+            </Route>
+        </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

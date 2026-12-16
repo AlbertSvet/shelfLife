@@ -1,49 +1,87 @@
 
 import './AddProductPage.scss'
 import { useState } from 'react'
+import type { FormEvent } from 'react'
 import useProductStore from '../../store/productStore'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { DEPARTMENTS, isDepartment } from '../../libs/departments'
 
 const AddProductPage=() => {
     const addProduct = useProductStore((state) => state.addProduct)
     const [successMessage, setSuccessMessage] = useState('')
 
+    // Отдел приходит из активного таба: /add-product?dept=IRD
+    const [params] = useSearchParams()
+    const deptParam = params.get('dept')
+    const initialDept = isDepartment(deptParam) ? deptParam : ''
+
     const [formData, setFormData] = useState({
         name: '',
         expiryDate: '',
-        department: '',
+        department: initialDept,
         storage: '',
         quantity: '',
         unit: 'kg'
         })
 
-   const handleSubmit = (event) => {
+//    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+//     event.preventDefault()
+
+//     const newProduct = {
+//         id: crypto.randomUUID(),
+//         ...formData
+//     }
+
+//     addProduct(newProduct)
+
+//      setFormData({
+//         name: '',
+//         expiryDate: '',
+//         department: initialDept,
+//         storage: '',
+//         quantity: '',
+//         unit: 'kg'
+//     })
+
+//     setSuccessMessage('Product successfully added!')
+
+//         setTimeout(() => {
+//         setSuccessMessage('')
+//         }, 4000)
+
+// }
+
+const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const newProduct = {
-        id: crypto.randomUUID(),
-        ...formData
-    }
+    try {
+        const newProduct = {
+            ...formData,
+            quantity: Number(formData.quantity)
+        }
 
-    addProduct(newProduct)
+        await addProduct(newProduct)
 
-     setFormData({
-        name: '',
-        expiryDate: '',
-        department: '',
-        storage: '',
-        quantity: '',
-        unit: 'kg'
-    })
+        setFormData({
+            name: '',
+            expiryDate: '',
+            department: initialDept,
+            storage: '',
+            quantity: '',
+            unit: 'kg'
+        })
 
-    setSuccessMessage('Product successfully added!')
+        setSuccessMessage('Product successfully added!')
 
         setTimeout(() => {
-        setSuccessMessage('')
+            setSuccessMessage('')
         }, 4000)
 
+    } catch (error) {
+        console.error('Error adding product:', error)
+        setSuccessMessage('Failed to add product!')
+    }
 }
-
 
 
   return (
@@ -54,7 +92,7 @@ const AddProductPage=() => {
           Enter product information and expiry date.
         </p>
       </section>
-        <Link to="/" className="add-product__back">
+        <Link to={initialDept ? `/?dept=${initialDept}` : '/'} className="add-product__back">
             ← Back to Dashboard
         </Link>
       <form className="add-product__form" onSubmit={handleSubmit}>
@@ -99,9 +137,9 @@ const AddProductPage=() => {
             onChange={(e) => setFormData({ ...formData, department: e.target.value })}
           >
             <option value="" disabled>Select department</option>
-            <option value="IRD">IRD</option>
-            <option value="MMH">Restaurant MMH</option>
-            <option value="MJ">Restaurant MJ</option>
+            {DEPARTMENTS.map((d) => (
+              <option key={d.id} value={d.id}>{d.label}</option>
+            ))}
           </select>
         </div>
 
@@ -139,7 +177,6 @@ const AddProductPage=() => {
             <label htmlFor="unit">Unit</label>
             <select 
             id="unit" 
-            defaultValue="kg"
             name="unit"
             value={formData.unit}
             onChange={(e) => setFormData({ ...formData, unit: e.target.value })}

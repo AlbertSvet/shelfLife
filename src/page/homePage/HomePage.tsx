@@ -1,16 +1,12 @@
-// import './HomePage.scss'
-// import { Link } from 'react-router-dom'
-// import ProductRow from '../../component/productRow/ProductRow'
-// import ExpiredProducts from '../../component/expiredProducts/ExpiredProducts'
-// import useProductStore from '../../store/productStore'
-// import { getDaysLeft }from '../../libs/dates'
-
 import './HomePage.scss'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import ProductRow from '../../component/productRow/ProductRow'
+import DepartmentTabs from '../../component/departmentTabs/DepartmentTabs'
 import useProductStore from '../../store/productStore'
 import type { Product } from '../../store/productStore'
 import { getDaysLeft } from '../../libs/dates'
+import { ALL, DEPARTMENTS, isDepartment } from '../../libs/departments'
+import { useEffect } from 'react'
 
 const byDate = (a: Product, b: Product) => a.expiryDate.localeCompare(b.expiryDate)
 
@@ -18,16 +14,49 @@ export default function HomePage() {
   const products = useProductStore((state) => state.products)
   const removeProduct = useProductStore((state) => state.removeProduct)
 
-  const expired = products.filter((p) => getDaysLeft(p.expiryDate) < 0).sort(byDate)
+  // Выбранный таб хранится в адресе: /?dept=IRD
+  const [params, setParams] = useSearchParams()
+  const param = params.get('dept')
+  const dept = isDepartment(param) ? param : ALL
 
-  const soon = products
+  function changeDept(id: string) {
+    if (id === ALL) setParams({})
+    else setParams({ dept: id })
+  }
+
+  const visible = dept === ALL ? products : products.filter((p) => p.department === dept)
+
+  // Красные кружки на табах: просрочено + истекает в ближайшие 5 дней
+  const badges: Record<string, number> = { [ALL]: 0 }
+  DEPARTMENTS.forEach((d) => {
+    badges[d.id] = 0
+  })
+  products.forEach((p) => {
+    if (getDaysLeft(p.expiryDate) <= 5) {
+      badges[ALL] += 1
+      if (p.department in badges) badges[p.department] += 1
+    }
+  })
+
+  const expired = visible.filter((p) => getDaysLeft(p.expiryDate) < 0).sort(byDate)
+
+  const soon = visible
     .filter((p) => {
       const days = getDaysLeft(p.expiryDate)
       return days >= 0 && days <= 5
     })
     .sort(byDate)
 
-  const good = products.filter((p) => getDaysLeft(p.expiryDate) > 5).sort(byDate)
+  const good = visible.filter((p) => getDaysLeft(p.expiryDate) > 5).sort(byDate)
+
+
+  const fetchProducts = useProductStore((state) => state.fetchProducts)
+
+  useEffect(() => {
+      fetchProducts().catch((error) => {
+          console.error('Error loading products:', error)
+      })
+  }, [fetchProducts])
 
   return (
     <div className="home">
@@ -48,6 +77,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <DepartmentTabs active={dept} onChange={changeDept} badges={badges} />
 
       <div className="home__lists">
         {expired.length > 0 && (
@@ -77,12 +108,14 @@ export default function HomePage() {
           </section>
         )}
 
-        {products.length === 0 && (
+        {visible.length === 0 && (
           <p className="home__group">No products yet. Add the first one.</p>
         )}
       </div>
 
-      <Link to="/add-product">+ Add Product</Link>
+      <Link to={dept === ALL ? '/add-product' : `/add-product?dept=${dept}`}>
+        + Add Product
+      </Link>
     </div>
   )
 }

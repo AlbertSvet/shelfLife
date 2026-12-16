@@ -1,17 +1,28 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import './LoginPage.scss';
+import { supabase } from '../../supa/supabase'
 type Props = { onLogin: () => void }
 
 export default function LoginPage({ onLogin }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
-  function handleSubmit(e: FormEvent) {
+async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    // Позже здесь будет вход через Supabase
+
+    const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+    })
+
+    if (error) {
+        console.error('Login error:', error.message)
+        return
+    }
+
     onLogin()
-  }
+}
 
   return (
     <main className="login">
@@ -46,7 +57,7 @@ export default function LoginPage({ onLogin }: Props) {
         <button type="submit" className="btn">Sign in</button>
       </form>
 
-      <p className="login__note">Demo mode: any details work.</p>
+     
     </main>
   )
 }
