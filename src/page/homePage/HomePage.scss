@@ -194,3 +194,33 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
     }
   }
 }
+
+.row__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  button {
+    padding: 6px 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 13px;
+  }
+}
+
+.row__actions button:first-child {
+  color: #26834a;
+  border-color: #26834a;
+}
+
+.row__actions button:nth-child(2) {
+  color: #c0392b;
+  border-color: #c0392b;
+}
+
+.row__actions .row__delete {
+  color: #777;
+  border-color: #aaa;
+}

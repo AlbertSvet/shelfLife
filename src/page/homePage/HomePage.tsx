@@ -6,13 +6,17 @@ import useProductStore from '../../store/productStore'
 import type { Product } from '../../store/productStore'
 import { getDaysLeft } from '../../libs/dates'
 import { ALL, DEPARTMENTS, isDepartment } from '../../libs/departments'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+
 
 const byDate = (a: Product, b: Product) => a.expiryDate.localeCompare(b.expiryDate)
 
 export default function HomePage() {
   const products = useProductStore((state) => state.products)
+  const [groupByDepartment, setGroupByDepartment] = useState(false)
+
   const removeProduct = useProductStore((state) => state.removeProduct)
+  const closeProduct = useProductStore((state) => state.closeProduct)
 
   // Выбранный таб хранится в адресе: /?dept=IRD
   const [params, setParams] = useSearchParams()
@@ -24,14 +28,18 @@ export default function HomePage() {
     else setParams({ dept: id })
   }
 
-  const visible = dept === ALL ? products : products.filter((p) => p.department === dept)
+ const activeProducts = products.filter((p) => p.status === 'active')
+
+const visible = dept === ALL
+  ? activeProducts
+  : activeProducts.filter((p) => p.department === dept)
 
   // Красные кружки на табах: просрочено + истекает в ближайшие 5 дней
   const badges: Record<string, number> = { [ALL]: 0 }
   DEPARTMENTS.forEach((d) => {
     badges[d.id] = 0
   })
-  products.forEach((p) => {
+  activeProducts.forEach((p) => {
     if (getDaysLeft(p.expiryDate) <= 5) {
       badges[ALL] += 1
       if (p.department in badges) badges[p.department] += 1
@@ -49,6 +57,14 @@ export default function HomePage() {
 
   const good = visible.filter((p) => getDaysLeft(p.expiryDate) > 5).sort(byDate)
 
+
+    // сортировка по отделам
+      const groupedProducts = DEPARTMENTS.map((department) => ({
+    ...department,
+    products: visible
+      .filter((p) => p.department === department.id)
+      .sort(byDate)
+  }))
 
   const fetchProducts = useProductStore((state) => state.fetchProducts)
 
@@ -79,44 +95,87 @@ export default function HomePage() {
       </section>
 
       <DepartmentTabs active={dept} onChange={changeDept} badges={badges} />
+      
+      {/* сортировка по отделам */}
+            {dept === ALL && (
+        <button
+          type="button"
+          className="home__group-toggle"
+          onClick={() => setGroupByDepartment(!groupByDepartment)}
+        >
+          {groupByDepartment ? 'Show all products' : 'Group by department'}
+        </button>
+      )}
 
-      <div className="home__lists">
-        {expired.length > 0 && (
-          <section className="home__block">
-            <h3 className="home__group">Expired – remove or check</h3>
-            {expired.map((p) => (
-              <ProductRow key={p.id} product={p} onDelete={removeProduct} />
-            ))}
-          </section>
-        )}
+      
+          <div className="home__lists">
+          {groupByDepartment ? (
+            groupedProducts.map((department) => {
+              if (department.products.length === 0) {
+                return null
+              }
 
-        {soon.length > 0 && (
-          <section className="home__block">
-            <h3 className="home__group">Expiring within 5 days</h3>
-            {soon.map((p) => (
-              <ProductRow key={p.id} product={p} onDelete={removeProduct} />
-            ))}
-          </section>
-        )}
+              return (
+                <section className="home__block" key={department.id}>
+                  <h3 className="home__group">
+                    {department.label} ({department.products.length})
+                  </h3>
 
-        {good.length > 0 && (
-          <section className="home__block">
-            <h3 className="home__group">All good</h3>
-            {good.map((p) => (
-              <ProductRow key={p.id} product={p} onDelete={removeProduct} />
-            ))}
-          </section>
-        )}
+                  {department.products.map((p) => (
+                    <ProductRow
+                      key={p.id}
+                      product={p}
+                      onDelete={removeProduct}
+                      onClose={closeProduct}
+                    />
+                  ))}
+                </section>
+              )
+            })
+          ) : (
+            <>
+              {expired.length > 0 && (
+                <section className="home__block">
+                  <h3 className="home__group">Expired – remove or check</h3>
+                  {expired.map((p) => (
+                    <ProductRow key={p.id} product={p} onDelete={removeProduct} onClose={closeProduct} />
+                  ))}
+                </section>
+              )}
 
-        {visible.length === 0 && (
+              {soon.length > 0 && (
+                <section className="home__block">
+                  <h3 className="home__group">Expiring within 5 days</h3>
+                  {soon.map((p) => (
+                    <ProductRow key={p.id} product={p} onDelete={removeProduct} onClose={closeProduct} />
+                  ))}
+                </section>
+              )}
+
+              {good.length > 0 && (
+                <section className="home__block">
+                  <h3 className="home__group">All good</h3>
+                  {good.map((p) => (
+                    <ProductRow key={p.id} product={p} onDelete={removeProduct} onClose={closeProduct} />
+                  ))}
+                </section>
+              )}
+            </>
+          )}
+          {visible.length === 0 && (
           <p className="home__group">No products yet. Add the first one.</p>
         )}
-      </div>
+        
+    </div>
+
+
+
+    
 
       <Link 
-       className="add-product__link"
-      to={dept === ALL ? '/add-product' : `/add-product?dept=${dept}`}>
-        + Add Product
+        className="add-product__link"
+        to={dept === ALL ? '/add-product' : `/add-product?dept=${dept}`}>
+          + Add Product
       </Link>
     </div>
   )

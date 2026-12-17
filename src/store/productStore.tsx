@@ -49,6 +49,10 @@ export type Product = {
     storage: string
     quantity: number
     unit: string
+    status: 'active' | 'used' | 'wasted'
+    closed_at: string | null
+    closed_by: string | null
+    reason: string | null
 }
 
 type NewProduct = Omit<Product, 'id'>
@@ -57,7 +61,8 @@ type ProductState = {
     products: Product[]
     fetchProducts: () => Promise<void>
     addProduct: (product: NewProduct) => Promise<void>
-    removeProduct: (id: string) => Promise<void>
+    removeProduct: (id: string) => Promise<void>,
+    closeProduct: (id: string, status: 'used' | 'wasted', reason: string | null) => Promise<void>
 }
 
 const useProductStore = create<ProductState>((set) => ({
@@ -79,7 +84,11 @@ const useProductStore = create<ProductState>((set) => ({
             department: item.department,
             storage: item.storage,
             quantity: Number(item.quantity),
-            unit: item.unit
+            unit: item.unit,
+            status: item.status,
+            closed_at: item.closed_at,
+            closed_by: item.closed_by,
+            reason: item.reason
         }))
 
         set({ products })
@@ -94,7 +103,8 @@ const useProductStore = create<ProductState>((set) => ({
                 department: product.department,
                 storage: product.storage,
                 quantity: Number(product.quantity),
-                unit: product.unit
+                unit: product.unit,
+                status: 'active'
             })
             .select()
             .single()
@@ -113,11 +123,50 @@ const useProductStore = create<ProductState>((set) => ({
                     department: data.department,
                     storage: data.storage,
                     quantity: Number(data.quantity),
-                    unit: data.unit
+                    unit: data.unit,                   
+                    status: data.status,
+                    closed_at: data.closed_at,
+                    closed_by: data.closed_by,
+                    reason: data.reason
                 }
             ]
         }))
     },
+
+    closeProduct: async (id, status, reason) =>{
+    const { data, error } = await supabase
+        .from('products')
+        .update({
+            status,
+            closed_at: new Date().toISOString(),
+            reason
+        })
+        .eq('id', id)
+        .select()
+        .single()
+
+    if (error) {
+        throw error
+    }
+
+    set((state) => ({
+        products: state.products.map((product) => {
+            if (product.id === id) {
+                return {
+                    ...product,
+                    status: data.status,
+                    closed_at: data.closed_at,
+                    closed_by: data.closed_by,
+                    reason: data.reason
+                }
+            }
+
+            return product
+        })
+    }))
+},
+
+
 
     removeProduct: async (id) => {
         const { error } = await supabase
