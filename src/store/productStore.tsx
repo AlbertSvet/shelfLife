@@ -55,7 +55,7 @@ export type Product = {
     reason: string | null
 }
 
-type NewProduct = Omit<Product, 'id'>
+type NewProduct = Omit<Product, 'id' | 'status' | 'closed_at' | 'closed_by' | 'reason'>
 
 type ProductState = {
     products: Product[]

@@ -224,3 +224,31 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
   color: #777;
   border-color: #aaa;
 }
+
+.home__group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 9px 14px;
+  margin: 12px 0 18px;
+
+  background: transparent;
+  border: 1px solid var(--steel);
+  border-radius: 8px;
+
+  color: var(--steel);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+
+  cursor: pointer;
+  transition: all 0.5s ease;
+
+  &:hover {
+    background: var(--steel);
+    color: var(--paper);
+  }
+
+ 
+}
