@@ -15,7 +15,6 @@ export default function HomePage() {
   const products = useProductStore((state) => state.products)
   const [groupByDepartment, setGroupByDepartment] = useState(false)
 
-  const removeProduct = useProductStore((state) => state.removeProduct)
   const closeProduct = useProductStore((state) => state.closeProduct)
 
   // Выбранный таб хранится в адресе: /?dept=IRD
@@ -59,12 +58,23 @@ const visible = dept === ALL
 
 
     // сортировка по отделам
-      const groupedProducts = DEPARTMENTS.map((department) => ({
-    ...department,
-    products: visible
-      .filter((p) => p.department === department.id)
-      .sort(byDate)
-  }))
+      const knownIds: string[] = DEPARTMENTS.map((d) => d.id)
+      const groupedProducts = [
+    ...DEPARTMENTS.map((department) => ({
+      ...department,
+      products: visible
+        .filter((p) => p.department === department.id)
+        .sort(byDate)
+    })),
+    // Продукты с отделом, которого нет в списке, не должны пропадать
+    {
+      id: 'OTHER',
+      label: 'Other',
+      products: visible
+        .filter((p) => !knownIds.includes(p.department))
+        .sort(byDate)
+    }
+  ]
 
   const fetchProducts = useProductStore((state) => state.fetchProducts)
 
@@ -72,6 +82,19 @@ const visible = dept === ALL
       fetchProducts().catch((error) => {
           console.error('Error loading products:', error)
       })
+  }, [fetchProducts])
+
+  // Обновляем список, когда пользователь возвращается на вкладку
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        fetchProducts().catch((error) => {
+          console.error('Error refreshing products:', error)
+        })
+      }
+    }
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
   }, [fetchProducts])
 
   return (
@@ -125,7 +148,7 @@ const visible = dept === ALL
                     <ProductRow
                       key={p.id}
                       product={p}
-                      onDelete={removeProduct}
+                      onRefresh={fetchProducts}
                       onClose={closeProduct}
                     />
                   ))}
@@ -138,7 +161,7 @@ const visible = dept === ALL
                 <section className="home__block">
                   <h3 className="home__group">Expired – remove or check</h3>
                   {expired.map((p) => (
-                    <ProductRow key={p.id} product={p} onDelete={removeProduct} onClose={closeProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} />
                   ))}
                 </section>
               )}
@@ -147,7 +170,7 @@ const visible = dept === ALL
                 <section className="home__block">
                   <h3 className="home__group">Expiring within 5 days</h3>
                   {soon.map((p) => (
-                    <ProductRow key={p.id} product={p} onDelete={removeProduct} onClose={closeProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} />
                   ))}
                 </section>
               )}
@@ -156,7 +179,7 @@ const visible = dept === ALL
                 <section className="home__block">
                   <h3 className="home__group">All good</h3>
                   {good.map((p) => (
-                    <ProductRow key={p.id} product={p} onDelete={removeProduct} onClose={closeProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} />
                   ))}
                 </section>
               )}

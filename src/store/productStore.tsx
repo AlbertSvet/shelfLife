@@ -72,6 +72,7 @@ const useProductStore = create<ProductState>((set) => ({
         const { data, error } = await supabase
             .from('products')
             .select('*')
+            .eq('status', 'active')
 
         if (error) {
             throw error
@@ -133,40 +134,39 @@ const useProductStore = create<ProductState>((set) => ({
         }))
     },
 
-    closeProduct: async (id, status, reason) =>{
-    const { data, error } = await supabase
-        .from('products')
-        .update({
-            status,
-            closed_at: new Date().toISOString(),
-            reason
-        })
-        .eq('id', id)
-        .select()
-        .single()
+    closeProduct: async (id, status, reason) => {
+        // Меняем только активные продукты: если кто-то уже закрыл, строк не найдётся.
+        // Время и пользователя закрытия записывает база (триггер).
+        const { data, error } = await supabase
+            .from('products')
+            .update({ status, reason })
+            .eq('id', id)
+            .eq('status', 'active')
+            .select()
+            .maybeSingle()
 
-    if (error) {
-        throw error
-    }
+        if (error) {
+            throw error
+        }
 
-    set((state) => ({
-        products: state.products.map((product) => {
-            if (product.id === id) {
-                return {
-                    ...product,
-                    status: data.status,
-                    closed_at: data.closed_at,
-                    closed_by: data.closed_by,
-                    reason: data.reason
-                }
-            }
+        if (!data) {
+            throw new Error('This product was already closed by someone else.')
+        }
 
-            return product
-        })
-    }))
-},
-
-
+        set((state) => ({
+            products: state.products.map((product) =>
+                product.id === id
+                    ? {
+                        ...product,
+                        status: data.status,
+                        closed_at: data.closed_at,
+                        closed_by: data.closed_by,
+                        reason: data.reason
+                    }
+                    : product
+            )
+        }))
+    },
 
     removeProduct: async (id) => {
         const { error } = await supabase

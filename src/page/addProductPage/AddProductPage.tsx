@@ -9,6 +9,7 @@ import { DEPARTMENTS, isDepartment } from '../../libs/departments'
 const AddProductPage=() => {
     const addProduct = useProductStore((state) => state.addProduct)
     const [successMessage, setSuccessMessage] = useState('')
+    const [saving, setSaving] = useState(false)
 
     // Отдел приходит из активного таба: /add-product?dept=IRD
     const [params] = useSearchParams()
@@ -53,6 +54,8 @@ const AddProductPage=() => {
 
 const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (saving) return
+    setSaving(true)
 
     try {
         const newProduct = {
@@ -80,6 +83,8 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     } catch (error) {
         console.error('Error adding product:', error)
         setSuccessMessage('Failed to add product!')
+    } finally {
+        setSaving(false)
     }
 }
 
@@ -190,8 +195,8 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
           </div>
         </div>
 
-        <button className="add-product__submit" type="submit">
-          Add product
+        <button className="add-product__submit" type="submit" disabled={saving}>
+          {saving ? 'Saving…' : 'Add product'}
         </button>
 
       </form>
