@@ -13,6 +13,22 @@
         color: var(--steel);
     }
 
+    &__title-link { text-decoration: none; }
+
+    &__nav {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    &__link {
+        color: var(--steel);
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        padding: 10px 4px;
+    }
+
     &__logout {
         padding: 9px 18px;
         border: 1px solid var(--steel);

@@ -6,6 +6,7 @@ import Header from '../header/Header'
 import LoginPage from '../../page/loginPage/LoginPage'
 import HomePage from '../../page/homePage/HomePage'
 import AddProductPage from '../../page/addProductPage/AddProductPage'
+import ReportPage from '../../page/reportPage/ReportPage'
 
 // Общая обёртка для страниц после входа
 function Layout() {
@@ -34,6 +35,7 @@ function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/departments" element={<h2>Departments (soon)</h2>} />
                 <Route path="/add-product" element={<AddProductPage />} />
+                <Route path="/report" element={<ReportPage />} />
             </Route>
         </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
