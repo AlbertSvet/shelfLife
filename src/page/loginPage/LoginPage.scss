@@ -45,6 +45,38 @@ $field-border: #3d5460;
     }
   }
 
+  &__pass {
+    position: relative;
+
+    input { padding-right: 70px; }
+  }
+
+  &__eye {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    min-width: 60px;
+    padding: 0 12px;
+    background: none;
+    border: none;
+    color: $text-light;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &__error {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: rgba(255, 180, 171, 0.12);
+    border: 1px solid #ffb4ab;
+    color: #ffb4ab;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
   &__btn {
     display: block;
     width: 100%;
@@ -55,6 +87,10 @@ $field-border: #3d5460;
     color: #fff;
     font-size: 17px;
     font-weight: 700;
+
+    &:disabled {
+      opacity: 0.6;
+    }
   }
 
   &__note {
