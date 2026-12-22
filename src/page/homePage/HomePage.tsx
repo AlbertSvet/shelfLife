@@ -2,59 +2,91 @@ import './HomePage.scss'
 import { Link, useSearchParams } from 'react-router-dom'
 import ProductRow from '../../component/productRow/ProductRow'
 import DepartmentTabs from '../../component/departmentTabs/DepartmentTabs'
+import PlaceTabs from '../../component/placeTabs/PlaceTabs'
 import useProductStore from '../../store/productStore'
 import type { Product } from '../../store/productStore'
-import { getDaysLeft } from '../../libs/dates'
+import { getDaysLeft, effectiveExpiry } from '../../libs/dates'
 import { ALL, DEPARTMENTS, isDepartment } from '../../libs/departments'
+import { PLACES, isPlace } from '../../libs/places'
 import { useEffect, useState } from 'react'
 
 
-const byDate = (a: Product, b: Product) => a.expiryDate.localeCompare(b.expiryDate)
+const byDate = (a: Product, b: Product) =>
+  effectiveExpiry(a).localeCompare(effectiveExpiry(b))
 
 export default function HomePage() {
   const products = useProductStore((state) => state.products)
   const [groupByDepartment, setGroupByDepartment] = useState(false)
 
   const closeProduct = useProductStore((state) => state.closeProduct)
+  const openProduct = useProductStore((state) => state.openProduct)
 
-  // Выбранный таб хранится в адресе: /?dept=IRD
+  // Выбранные вкладки хранятся в адресе: /?dept=IRD&place=fridge
   const [params, setParams] = useSearchParams()
-  const param = params.get('dept')
-  const dept = isDepartment(param) ? param : ALL
+  const deptParam = params.get('dept')
+  const placeParam = params.get('place')
+  const dept = isDepartment(deptParam) ? deptParam : ALL
+  const place = isPlace(placeParam) ? placeParam : ALL
 
-  function changeDept(id: string) {
-    if (id === ALL) setParams({})
-    else setParams({ dept: id })
+  function updateParams(nextDept: string, nextPlace: string) {
+    const next: Record<string, string> = {}
+    if (nextDept !== ALL) next.dept = nextDept
+    if (nextPlace !== ALL) next.place = nextPlace
+    setParams(next)
   }
 
- const activeProducts = products.filter((p) => p.status === 'active')
+  // Смена отдела сохраняет выбранное место хранения
+  const changeDept = (id: string) => updateParams(id, place)
+  const changePlace = (id: string) => updateParams(dept, id)
 
-const visible = dept === ALL
-  ? activeProducts
-  : activeProducts.filter((p) => p.department === dept)
+  const activeProducts = products.filter((p) => p.status === 'active')
 
-  // Красные кружки на табах: просрочено + истекает в ближайшие 5 дней
+  // Продукты выбранного отдела, затем выбранного места хранения
+  const inDept =
+    dept === ALL ? activeProducts : activeProducts.filter((p) => p.department === dept)
+  const visible =
+    place === ALL ? inDept : inDept.filter((p) => p.storage === place)
+
+  // Красные кружки: просрочено + истекает в ближайшие 5 дней.
+  // На вкладках отделов считаем все места хранения, на вкладках мест: внутри выбранного отдела.
   const badges: Record<string, number> = { [ALL]: 0 }
   DEPARTMENTS.forEach((d) => {
     badges[d.id] = 0
   })
+  const placeBadges: Record<string, number> = { [ALL]: 0 }
+  PLACES.forEach((pl) => {
+    placeBadges[pl.id] = 0
+  })
+
   activeProducts.forEach((p) => {
-    if (getDaysLeft(p.expiryDate) <= 5) {
+    if (getDaysLeft(effectiveExpiry(p)) <= 5) {
       badges[ALL] += 1
       if (p.department in badges) badges[p.department] += 1
     }
   })
+  inDept.forEach((p) => {
+    if (getDaysLeft(effectiveExpiry(p)) <= 5) {
+      placeBadges[ALL] += 1
+      if (p.storage in placeBadges) placeBadges[p.storage] += 1
+    }
+  })
 
-  const expired = visible.filter((p) => getDaysLeft(p.expiryDate) < 0).sort(byDate)
+  // Ссылка добавления подставляет выбранные отдел и место
+  const addParams = new URLSearchParams()
+  if (dept !== ALL) addParams.set('dept', dept)
+  if (place !== ALL) addParams.set('place', place)
+  const addQuery = addParams.toString()
+
+  const expired = visible.filter((p) => getDaysLeft(effectiveExpiry(p)) < 0).sort(byDate)
 
   const soon = visible
     .filter((p) => {
-      const days = getDaysLeft(p.expiryDate)
+      const days = getDaysLeft(effectiveExpiry(p))
       return days >= 0 && days <= 5
     })
     .sort(byDate)
 
-  const good = visible.filter((p) => getDaysLeft(p.expiryDate) > 5).sort(byDate)
+  const good = visible.filter((p) => getDaysLeft(effectiveExpiry(p)) > 5).sort(byDate)
 
 
     // сортировка по отделам
@@ -118,6 +150,7 @@ const visible = dept === ALL
       </section>
 
       <DepartmentTabs active={dept} onChange={changeDept} badges={badges} />
+      <PlaceTabs active={place} onChange={changePlace} badges={placeBadges} />
       
       {/* сортировка по отделам */}
             {dept === ALL && (
@@ -149,7 +182,7 @@ const visible = dept === ALL
                       key={p.id}
                       product={p}
                       onRefresh={fetchProducts}
-                      onClose={closeProduct}
+                      onClose={closeProduct} onOpen={openProduct}
                     />
                   ))}
                 </section>
@@ -161,7 +194,7 @@ const visible = dept === ALL
                 <section className="home__block">
                   <h3 className="home__group">Expired – remove or check</h3>
                   {expired.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} />
                   ))}
                 </section>
               )}
@@ -170,7 +203,7 @@ const visible = dept === ALL
                 <section className="home__block">
                   <h3 className="home__group">Expiring within 5 days</h3>
                   {soon.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} />
                   ))}
                 </section>
               )}
@@ -179,14 +212,14 @@ const visible = dept === ALL
                 <section className="home__block">
                   <h3 className="home__group">All good</h3>
                   {good.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} />
                   ))}
                 </section>
               )}
             </>
           )}
           {visible.length === 0 && (
-          <p className="home__group">No products yet. Add the first one.</p>
+          <p className="home__group">No products here yet. Add the first one.</p>
         )}
         
     </div>
@@ -197,7 +230,7 @@ const visible = dept === ALL
 
       <Link 
         className="add-product__link"
-        to={dept === ALL ? '/add-product' : `/add-product?dept=${dept}`}>
+        to={addQuery ? `/add-product?${addQuery}` : '/add-product'}>
           + Add Product
       </Link>
     </div>

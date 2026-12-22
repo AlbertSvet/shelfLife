@@ -1,8 +1,17 @@
 import './ProductRow.scss'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { getDaysLeft, formatDate, daysLabel, getStatus } from '../../libs/dates'
+import {
+  getDaysLeft,
+  formatDate,
+  daysLabel,
+  getStatus,
+  effectiveExpiry,
+  todayStr,
+  addDays,
+} from '../../libs/dates'
 import { friendlyError } from '../../libs/errors'
+import { placeLabel } from '../../libs/places'
 import type { Product } from '../../store/productStore'
 
 type Props = {
@@ -12,20 +21,23 @@ type Props = {
     status: 'used' | 'wasted',
     reason: string | null
   ) => Promise<void>
+  onOpen: (id: string, openedAt: string, useBy: string) => Promise<void>
   onRefresh: () => Promise<void>
 }
 
-type Step = 'menu' | 'used' | 'waste'
+type Step = 'menu' | 'used' | 'waste' | 'open'
 
 const WASTE_REASONS = [
   { id: 'expired', label: 'Expired' },
   { id: 'damaged', label: 'Damaged' },
 ]
 
-const ProductRow = ({ product, onClose, onRefresh }: Props) => {
-  const { id, name, expiryDate, department, storage, quantity, unit } = product
+const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
+  const { id, name, expiryDate, department, storage, quantity, unit, openedAt, useBy } = product
 
-  const days = getDaysLeft(expiryDate)
+  // Считаем по меньшей дате: оригинальный срок или «использовать до» после вскрытия
+  const dueDate = effectiveExpiry(product)
+  const days = getDaysLeft(dueDate)
   const status = getStatus(days)
   const isExpired = status === 'expired'
 
@@ -35,11 +47,13 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
+  const [openedOn, setOpenedOn] = useState(todayStr())
+  const [useUntil, setUseUntil] = useState('')
   const dialogRef = useRef<HTMLDivElement>(null)
 
-  const big = isExpired ? 'Expired' : formatDate(expiryDate)
+  const big = isExpired ? 'Expired' : formatDate(dueDate)
   const small = isExpired
-    ? `${formatDate(expiryDate)} · ${-days} d ago`
+    ? `${formatDate(dueDate)} · ${-days} d ago`
     : daysLabel(days)
 
   function openSheet() {
@@ -47,6 +61,8 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
     setError('')
     setStale(false)
     setReason(isExpired ? 'expired' : 'damaged')
+    setOpenedOn(openedAt ?? todayStr())
+    setUseUntil(useBy ?? '')
     setOpen(true)
   }
 
@@ -63,6 +79,34 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
     try {
       await onClose(id, type, type === 'wasted' ? reason : null)
       // После успеха продукт исчезает из списка, и эта строка размонтируется
+    } catch (e) {
+      const message = friendlyError(e)
+      if (/already closed/i.test(message)) setStale(true)
+      setError(message)
+      setBusy(false)
+    }
+  }
+
+  async function saveOpened() {
+    setError('')
+    if (!openedOn || !useUntil) {
+      setError('Choose both dates.')
+      return
+    }
+    if (useUntil < openedOn) {
+      setError('"Use until" cannot be earlier than the opening date.')
+      return
+    }
+    if (useUntil > expiryDate) {
+      setError(`"Use until" cannot be later than the original expiry (${formatDate(expiryDate)}).`)
+      return
+    }
+    setBusy(true)
+    try {
+      await onOpen(id, openedOn, useUntil)
+      setBusy(false)
+      setStep('menu')
+      setOpen(false)
     } catch (e) {
       const message = friendlyError(e)
       if (/already closed/i.test(message)) setStale(true)
@@ -91,8 +135,14 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
       <div className="row__main">
         <b className="row__name">{name}</b>
         <span className="row__place">
-          {department} · {storage} · {quantity} {unit}
+          {department} · {placeLabel(storage)} · {quantity} {unit}
         </span>
+        {useBy && openedAt && (
+          <span className="row__opened">
+            Opened {formatDate(openedAt)} · use by {formatDate(useBy)}
+            {useBy < expiryDate ? ` (orig. ${formatDate(expiryDate)})` : ''}
+          </span>
+        )}
       </div>
 
       <div className="row__due">
@@ -125,7 +175,7 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
                 {name}
               </h3>
               <p className="sheet__meta">
-                {department} · {storage} · {quantity} {unit} · {formatDate(expiryDate)}
+                {department} · {placeLabel(storage)} · {quantity} {unit} · original expiry {formatDate(expiryDate)}
               </p>
 
               {error && (
@@ -149,6 +199,14 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
                       Expired products cannot be marked as used.
                     </p>
                   )}
+                  <button
+                    type="button"
+                    className="sheet__btn"
+                    disabled={isExpired}
+                    onClick={() => setStep('open')}
+                  >
+                    {useBy ? 'Change opened dates' : 'Opened'}
+                  </button>
                   <button
                     type="button"
                     className="sheet__btn"
@@ -178,6 +236,65 @@ const ProductRow = ({ product, onClose, onRefresh }: Props) => {
                     onClick={() => confirm('used')}
                   >
                     {busy ? 'Saving…' : 'Yes, mark as used'}
+                  </button>
+                  <button
+                    type="button"
+                    className="sheet__btn sheet__btn--ghost"
+                    disabled={busy}
+                    onClick={() => setStep('menu')}
+                  >
+                    Back
+                  </button>
+                </>
+              )}
+
+              {step === 'open' && (
+                <>
+                  <label className="sheet__field">
+                    Opened on
+                    <input
+                      type="date"
+                      value={openedOn}
+                      max={expiryDate}
+                      onChange={(e) => setOpenedOn(e.target.value)}
+                    />
+                  </label>
+                  <label className="sheet__field">
+                    Use until
+                    <input
+                      type="date"
+                      value={useUntil}
+                      min={openedOn}
+                      max={expiryDate}
+                      onChange={(e) => setUseUntil(e.target.value)}
+                    />
+                  </label>
+                  <div className="sheet__quick">
+                    {[1, 3, 7].map((n) => {
+                      const target = addDays(openedOn || todayStr(), n)
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          className="sheet__chip"
+                          disabled={target > expiryDate}
+                          onClick={() => setUseUntil(target)}
+                        >
+                          +{n} d
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="sheet__hint">
+                    Cannot be later than the original expiry ({formatDate(expiryDate)}).
+                  </p>
+                  <button
+                    type="button"
+                    className="sheet__btn sheet__btn--primary"
+                    disabled={busy}
+                    onClick={saveOpened}
+                  >
+                    {busy ? 'Saving…' : 'Save'}
                   </button>
                   <button
                     type="button"

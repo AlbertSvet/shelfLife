@@ -131,6 +131,68 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
       transform: scale(0.99);
     }
   }
+  &__error {
+    color: #8c1d18;
+    background: #fdecea;
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+
+  &__opened {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border: 1px dashed #cbd3d7;
+    border-radius: 8px;
+  }
+
+  &__check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-family: $heading-font;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--steel);
+
+    input {
+      width: 22px;
+      height: 22px;
+      min-height: 0;
+    }
+  }
+
+  &__quick {
+    display: flex;
+    gap: 8px;
+  }
+
+  &__chip {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid #c3ccd0;
+    border-radius: 20px;
+    background: #fff;
+    color: var(--steel);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mute);
+  }
+
   &__success {
     color: #198754;
     background: #e8f5ec;

@@ -5,22 +5,38 @@ import type { FormEvent } from 'react'
 import useProductStore from '../../store/productStore'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DEPARTMENTS, isDepartment } from '../../libs/departments'
+import { PLACES, isPlace } from '../../libs/places'
+import { formatDate, todayStr, addDays } from '../../libs/dates'
+import { friendlyError } from '../../libs/errors'
 
 const AddProductPage=() => {
     const addProduct = useProductStore((state) => state.addProduct)
     const [successMessage, setSuccessMessage] = useState('')
     const [saving, setSaving] = useState(false)
+    const [formError, setFormError] = useState('')
+
+    // Если продукт уже вскрыт: дата вскрытия и «использовать до»
+    const [isOpened, setIsOpened] = useState(false)
+    const [openedOn, setOpenedOn] = useState(todayStr())
+    const [useUntil, setUseUntil] = useState('')
 
     // Отдел приходит из активного таба: /add-product?dept=IRD
     const [params] = useSearchParams()
     const deptParam = params.get('dept')
     const initialDept = isDepartment(deptParam) ? deptParam : ''
+    const placeParam = params.get('place')
+    const initialPlace = isPlace(placeParam) ? placeParam : ''
+    // Адрес возврата сохраняет выбранные вкладки
+    const backQuery = new URLSearchParams()
+    if (initialDept) backQuery.set('dept', initialDept)
+    if (initialPlace) backQuery.set('place', initialPlace)
+    const backTo = backQuery.toString() ? `/?${backQuery.toString()}` : '/'
 
     const [formData, setFormData] = useState({
         name: '',
         expiryDate: '',
         department: initialDept,
-        storage: '',
+        storage: initialPlace,
         quantity: '',
         unit: 'kg'
         })
@@ -55,12 +71,31 @@ const AddProductPage=() => {
 const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (saving) return
+    setFormError('')
+
+    if (isOpened) {
+        if (!openedOn || !useUntil) {
+            setFormError('Choose both opened dates, or untick "Already opened".')
+            return
+        }
+        if (useUntil < openedOn) {
+            setFormError('"Use until" cannot be earlier than the opening date.')
+            return
+        }
+        if (useUntil > formData.expiryDate) {
+            setFormError(`"Use until" cannot be later than the original expiry (${formatDate(formData.expiryDate)}).`)
+            return
+        }
+    }
+
     setSaving(true)
 
     try {
         const newProduct = {
             ...formData,
-            quantity: Number(formData.quantity)
+            quantity: Number(formData.quantity),
+            openedAt: isOpened ? openedOn : null,
+            useBy: isOpened ? useUntil : null
         }
 
         await addProduct(newProduct)
@@ -69,10 +104,14 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             name: '',
             expiryDate: '',
             department: initialDept,
-            storage: '',
+            storage: initialPlace,
             quantity: '',
             unit: 'kg'
         })
+
+        setIsOpened(false)
+        setOpenedOn(todayStr())
+        setUseUntil('')
 
         setSuccessMessage('Product successfully added!')
 
@@ -82,7 +121,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 
     } catch (error) {
         console.error('Error adding product:', error)
-        setSuccessMessage('Failed to add product!')
+        setFormError(friendlyError(error))
     } finally {
         setSaving(false)
     }
@@ -97,11 +136,16 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
           Enter product information and expiry date.
         </p>
       </section>
-        <Link to={initialDept ? `/?dept=${initialDept}` : '/'} className="add-product__back">
+        <Link to={backTo} className="add-product__back">
             ← Back to Dashboard
         </Link>
       <form className="add-product__form" onSubmit={handleSubmit}>
 
+        {formError && (
+            <p className="add-product__error" role="alert">
+                {formError}
+            </p>
+        )}
         {successMessage && (
             <p className="add-product__success">
                 {successMessage}
@@ -156,9 +200,9 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             onChange={(e) => setFormData({ ...formData, storage: e.target.value })}
           >
             <option value="" disabled>Select storage</option>
-            <option value="fridge">Fridge</option>
-            <option value="freezer">Freezer</option>
-            <option value="dry">Dry Storage</option>
+            {PLACES.map((pl) => (
+              <option key={pl.id} value={pl.id}>{pl.label}</option>
+            ))}
           </select>
         </div>
 
@@ -193,6 +237,64 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
               <option value="box">Box</option>
             </select>
           </div>
+        </div>
+
+        <div className="add-product__opened">
+          <label className="add-product__check">
+            <input
+              type="checkbox"
+              checked={isOpened}
+              onChange={(e) => setIsOpened(e.target.checked)}
+            />
+            Already opened
+          </label>
+
+          {isOpened && (
+            <>
+              <div className="add-product__row">
+                <div className="add-product__field">
+                  <label htmlFor="openedOn">Opened on</label>
+                  <input
+                    type="date"
+                    id="openedOn"
+                    value={openedOn}
+                    max={formData.expiryDate || undefined}
+                    onChange={(e) => setOpenedOn(e.target.value)}
+                  />
+                </div>
+                <div className="add-product__field">
+                  <label htmlFor="useUntil">Use until</label>
+                  <input
+                    type="date"
+                    id="useUntil"
+                    value={useUntil}
+                    min={openedOn}
+                    max={formData.expiryDate || undefined}
+                    onChange={(e) => setUseUntil(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="add-product__quick">
+                {[1, 3, 7].map((n) => {
+                  const target = addDays(openedOn || todayStr(), n)
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      className="add-product__chip"
+                      disabled={!!formData.expiryDate && target > formData.expiryDate}
+                      onClick={() => setUseUntil(target)}
+                    >
+                      +{n} d
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="add-product__hint">
+                Cannot be later than the original expiry date.
+              </p>
+            </>
+          )}
         </div>
 
         <button className="add-product__submit" type="submit" disabled={saving}>
