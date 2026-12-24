@@ -52,3 +52,14 @@ export function addDays(dateStr: string, n: number): string {
   const [y, m, d] = dateStr.split('-').map(Number)
   return toStr(new Date(y, m - 1, d + n))
 }
+
+// Срок годности готового продукта.
+// 'months': календарный месяц минус день (22.12 + 1 мес → 21.01).
+// 'days': N дней, день производства считается первым (22.12 + 30 дн → 20.01).
+export function calcExpiry(produced: string, value: number, unit: 'days' | 'months'): string {
+  if (unit === 'days') return addDays(produced, value - 1)
+  const [y, m, d] = produced.split('-').map(Number)
+  const lastDay = new Date(y, m - 1 + value + 1, 0).getDate() // дней в целевом месяце
+  const target = new Date(y, m - 1 + value, Math.min(d, lastDay))
+  return addDays(toStr(target), -1)
+}

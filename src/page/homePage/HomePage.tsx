@@ -7,7 +7,7 @@ import useProductStore from '../../store/productStore'
 import type { Product } from '../../store/productStore'
 import { getDaysLeft, effectiveExpiry } from '../../libs/dates'
 import { ALL, DEPARTMENTS, isDepartment } from '../../libs/departments'
-import { PLACES, isPlace } from '../../libs/places'
+import { PLACES, isPlace, isCookingItem } from '../../libs/places'
 import { useEffect, useState } from 'react'
 
 
@@ -44,8 +44,14 @@ export default function HomePage() {
   // Продукты выбранного отдела, затем выбранного места хранения
   const inDept =
     dept === ALL ? activeProducts : activeProducts.filter((p) => p.department === dept)
+  // Cooking items видны во вкладке Cooking items и во вкладке All.
+  // В Fridge / Freezer / Dry store показываются только обычные продукты.
   const visible =
-    place === ALL ? inDept : inDept.filter((p) => p.storage === place)
+    place === ALL
+      ? inDept
+      : place === 'cooking'
+        ? inDept.filter(isCookingItem)
+        : inDept.filter((p) => p.storage === place && !isCookingItem(p))
 
   // Красные кружки: просрочено + истекает в ближайшие 5 дней.
   // На вкладках отделов считаем все места хранения, на вкладках мест: внутри выбранного отдела.
@@ -67,7 +73,8 @@ export default function HomePage() {
   inDept.forEach((p) => {
     if (getDaysLeft(effectiveExpiry(p)) <= 5) {
       placeBadges[ALL] += 1
-      if (p.storage in placeBadges) placeBadges[p.storage] += 1
+      if (isCookingItem(p)) placeBadges.cooking += 1
+      else if (p.storage in placeBadges) placeBadges[p.storage] += 1
     }
   })
 

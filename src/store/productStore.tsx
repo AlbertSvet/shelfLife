@@ -55,11 +55,17 @@ export type Product = {
     reason: string | null
     openedAt: string | null
     useBy: string | null
+    kind: 'regular' | 'cooking'
+    producedAt: string | null
+    producedBy: string | null
 }
 
-type NewProduct = Omit<Product, 'id' | 'status' | 'closed_at' | 'closed_by' | 'reason' | 'openedAt' | 'useBy'> & {
+type NewProduct = Omit<Product, 'id' | 'status' | 'closed_at' | 'closed_by' | 'reason' | 'openedAt' | 'useBy' | 'kind' | 'producedAt' | 'producedBy'> & {
     openedAt?: string | null
     useBy?: string | null
+    kind?: 'regular' | 'cooking'
+    producedAt?: string | null
+    producedBy?: string | null
 }
 
 type ProductState = {
@@ -97,7 +103,10 @@ const useProductStore = create<ProductState>((set) => ({
             closed_by: item.closed_by,
             reason: item.reason,
             openedAt: item.opened_at ?? null,
-            useBy: item.use_by_after_open ?? null
+            useBy: item.use_by_after_open ?? null,
+            kind: item.kind ?? 'regular',
+            producedAt: item.produced_at ?? null,
+            producedBy: item.produced_by ?? null
         }))
 
         set({ products })
@@ -115,7 +124,10 @@ const useProductStore = create<ProductState>((set) => ({
                 unit: product.unit,
                 status: 'active',
                 opened_at: product.openedAt ?? null,
-                use_by_after_open: product.useBy ?? null
+                use_by_after_open: product.useBy ?? null,
+                kind: product.kind ?? 'regular',
+                produced_at: product.producedAt ?? null,
+                produced_by: product.producedBy ?? null
             })
             .select()
             .single()
@@ -140,7 +152,10 @@ const useProductStore = create<ProductState>((set) => ({
                     closed_by: data.closed_by,
                     reason: data.reason,
                     openedAt: data.opened_at ?? null,
-                    useBy: data.use_by_after_open ?? null
+                    useBy: data.use_by_after_open ?? null,
+                    kind: data.kind ?? 'regular',
+                    producedAt: data.produced_at ?? null,
+                    producedBy: data.produced_by ?? null
                 }
             ]
         }))

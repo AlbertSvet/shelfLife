@@ -131,6 +131,36 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
       transform: scale(0.99);
     }
   }
+  &__legend {
+    font-family: $heading-font;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--steel);
+  }
+
+  &__types {
+    display: flex;
+    gap: 8px;
+  }
+
+  &__type {
+    flex: 1;
+    min-height: 46px;
+    border: 1px solid #cbd3d7;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--steel);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &--on {
+      border-color: var(--steel);
+      background: var(--steel);
+      color: #fff;
+    }
+  }
+
   &__error {
     color: #8c1d18;
     background: #fdecea;

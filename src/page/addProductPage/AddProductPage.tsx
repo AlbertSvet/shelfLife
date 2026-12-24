@@ -1,13 +1,22 @@
 
 import './AddProductPage.scss'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import useProductStore from '../../store/productStore'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DEPARTMENTS, isDepartment } from '../../libs/departments'
-import { PLACES, isPlace } from '../../libs/places'
-import { formatDate, todayStr, addDays } from '../../libs/dates'
+import { STORAGES, COOKING_STORAGES, isPlace } from '../../libs/places'
+import { formatDate, todayStr, addDays, calcExpiry } from '../../libs/dates'
+import { supabase } from '../../supa/supabase'
 import { friendlyError } from '../../libs/errors'
+
+type Template = {
+    id: string
+    name: string
+    storage: string
+    shelf_value: number
+    shelf_unit: 'days' | 'months'
+}
 
 const AddProductPage=() => {
     const addProduct = useProductStore((state) => state.addProduct)
@@ -25,11 +34,28 @@ const AddProductPage=() => {
     const deptParam = params.get('dept')
     const initialDept = isDepartment(deptParam) ? deptParam : ''
     const placeParam = params.get('place')
-    const initialPlace = isPlace(placeParam) ? placeParam : ''
+    // Вкладка Cooking items открывает форму готового продукта; остальные вкладки это место хранения
+    const initialKind: 'regular' | 'cooking' = placeParam === 'cooking' ? 'cooking' : 'regular'
+    const initialPlace = isPlace(placeParam) && placeParam !== 'cooking' ? placeParam : ''
+    // Вид формы определяет вкладка, с которой нажали «+ Add Product»
+    const kind = initialKind
+
+    // Cooking items: шаблоны отдела, дата производства, кто приготовил
+    const [templates, setTemplates] = useState<Template[]>([])
+    const [templateId, setTemplateId] = useState('')
+    const [producedOn, setProducedOn] = useState(todayStr())
+    const [preparedBy, setPreparedBy] = useState(() => {
+        try {
+            return localStorage.getItem('shelflife.preparedBy') ?? ''
+        } catch {
+            return ''
+        }
+    })
     // Адрес возврата сохраняет выбранные вкладки
     const backQuery = new URLSearchParams()
     if (initialDept) backQuery.set('dept', initialDept)
-    if (initialPlace) backQuery.set('place', initialPlace)
+    const backPlace = initialPlace || (initialKind === 'cooking' ? 'cooking' : '')
+    if (backPlace) backQuery.set('place', backPlace)
     const backTo = backQuery.toString() ? `/?${backQuery.toString()}` : '/'
 
     const [formData, setFormData] = useState({
@@ -40,6 +66,56 @@ const AddProductPage=() => {
         quantity: '',
         unit: 'kg'
         })
+
+    // Шаблоны готовых продуктов выбранного отдела
+    useEffect(() => {
+        if (kind !== 'cooking' || !formData.department) {
+            setTemplates([])
+            return
+        }
+        let cancelled = false
+        supabase
+            .from('cooking_templates')
+            .select('id, name, storage, shelf_value, shelf_unit')
+            .eq('department', formData.department)
+            .eq('active', true)
+            .order('name')
+            .then(({ data, error }) => {
+                if (cancelled) return
+                if (error) {
+                    console.error('Error loading templates:', error.message)
+                    setTemplates([])
+                } else {
+                    setTemplates((data ?? []) as Template[])
+                }
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [kind, formData.department])
+
+    function applyTemplate(id: string) {
+        setTemplateId(id)
+        const t = templates.find((x) => x.id === id)
+        if (!t) return
+        setFormData({
+            ...formData,
+            name: t.name,
+            storage: t.storage,
+            expiryDate: calcExpiry(producedOn, t.shelf_value, t.shelf_unit),
+        })
+    }
+
+    function changeProducedOn(value: string) {
+        setProducedOn(value)
+        const t = templates.find((x) => x.id === templateId)
+        if (t && value) {
+            setFormData({
+                ...formData,
+                expiryDate: calcExpiry(value, t.shelf_value, t.shelf_unit),
+            })
+        }
+    }
 
 //    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
 //     event.preventDefault()
@@ -73,7 +149,28 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     if (saving) return
     setFormError('')
 
-    if (isOpened) {
+    const isCooking = kind === 'cooking'
+
+    if (isCooking) {
+        if (!['fridge', 'freezer'].includes(formData.storage)) {
+            setFormError('Choose where it is stored: Fridge or Freezer.')
+            return
+        }
+        if (!producedOn) {
+            setFormError('Choose the production date.')
+            return
+        }
+        if (formData.expiryDate && producedOn > formData.expiryDate) {
+            setFormError('Production date cannot be later than the expiry date.')
+            return
+        }
+        if (!preparedBy.trim()) {
+            setFormError('Enter who prepared it (first and last name).')
+            return
+        }
+    }
+
+    if (isOpened && !isCooking) {
         if (!openedOn || !useUntil) {
             setFormError('Choose both opened dates, or untick "Already opened".')
             return
@@ -94,8 +191,11 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         const newProduct = {
             ...formData,
             quantity: Number(formData.quantity),
-            openedAt: isOpened ? openedOn : null,
-            useBy: isOpened ? useUntil : null
+            openedAt: isOpened && !isCooking ? openedOn : null,
+            useBy: isOpened && !isCooking ? useUntil : null,
+            kind,
+            producedAt: isCooking ? producedOn : null,
+            producedBy: isCooking ? preparedBy.trim() : null
         }
 
         await addProduct(newProduct)
@@ -112,6 +212,16 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         setIsOpened(false)
         setOpenedOn(todayStr())
         setUseUntil('')
+        setTemplateId('')
+        setProducedOn(todayStr())
+        // Имя запоминаем: один повар часто добавляет несколько заготовок подряд
+        if (isCooking) {
+            try {
+                localStorage.setItem('shelflife.preparedBy', preparedBy.trim())
+            } catch {
+                // без хранилища просто не запомним
+            }
+        }
 
         setSuccessMessage('Product successfully added!')
 
@@ -128,12 +238,28 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 }
 
 
+  const expiryField = (
+        <div className="add-product__field">
+          <label htmlFor="expiry">Expiry date</label>
+          <input
+            value={formData.expiryDate}
+            onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+            type="date"
+            id="expiry"
+            name="expiryDate"
+            required
+          />
+        </div>
+  )
+
   return (
     <div className="add-product">
       <section className="add-product__header">
-        <h2 className="add-product__title">Add new product </h2>
+        <h2 className="add-product__title">{kind === 'cooking' ? 'Add cooking item' : 'Add new product'}</h2>
         <p className="add-product__subtitle">
-          Enter product information and expiry date.
+          {kind === 'cooking'
+            ? 'Choose the ready product, production date and who prepared it.'
+            : 'Enter product information and expiry date.'}
         </p>
       </section>
         <Link to={backTo} className="add-product__back">
@@ -152,31 +278,6 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             </p>
         )}
         <div className="add-product__field">
-          <label htmlFor="name">Product name</label>
-          <input
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            type="text"
-            id="name"
-            name="name"
-            placeholder="e.g. Chicken breast"
-            required
-          />
-        </div>
-
-        <div className="add-product__field">
-          <label htmlFor="expiry">Expiry date</label>
-          <input
-            value={formData.expiryDate}
-            onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-            type="date"
-            id="expiry"
-            name="expiryDate"
-            required
-          />
-        </div>
-
-        <div className="add-product__field">
           <label htmlFor="department">Department</label>
           <select 
             id="department" 
@@ -192,19 +293,87 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
           </select>
         </div>
 
+        {kind === 'cooking' && (
+          <div className="add-product__field">
+            <label htmlFor="template">Ready product from the list</label>
+            <select
+              id="template"
+              value={templateId}
+              disabled={!formData.department}
+              onChange={(e) => applyTemplate(e.target.value)}
+            >
+              <option value="">
+                {!formData.department
+                  ? 'Choose department first'
+                  : templates.length === 0
+                    ? 'No saved list for this department (type manually)'
+                    : 'Choose from the list (or type manually below)'}
+              </option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="add-product__field">
-          <label htmlFor="storage">Storage location</label>
+          <label htmlFor="name">Product name</label>
+          <input
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            type="text"
+            id="name"
+            name="name"
+            placeholder="e.g. Chicken breast"
+            required
+          />
+        </div>
+
+        {kind === 'regular' && expiryField}
+
+        <div className="add-product__field">
+          <label htmlFor="storage">{kind === 'cooking' ? 'Stored in' : 'Storage location'}</label>
           <select id="storage" required 
             name="storage"
             value={formData.storage}
             onChange={(e) => setFormData({ ...formData, storage: e.target.value })}
           >
             <option value="" disabled>Select storage</option>
-            {PLACES.map((pl) => (
+            {(kind === 'cooking' ? COOKING_STORAGES : STORAGES).map((pl) => (
               <option key={pl.id} value={pl.id}>{pl.label}</option>
             ))}
           </select>
         </div>
+
+        {kind === 'cooking' && (
+          <>
+            <div className="add-product__field">
+              <label htmlFor="producedOn">Produced on</label>
+              <input
+                type="date"
+                id="producedOn"
+                value={producedOn}
+                max={formData.expiryDate || undefined}
+                onChange={(e) => changeProducedOn(e.target.value)}
+                required
+              />
+            </div>
+            {expiryField}
+            <div className="add-product__field">
+              <label htmlFor="preparedBy">Prepared by (first and last name)</label>
+              <input
+                type="text"
+                id="preparedBy"
+                value={preparedBy}
+                maxLength={100}
+                placeholder="e.g. Albert Svetlov"
+                autoComplete="name"
+                onChange={(e) => setPreparedBy(e.target.value)}
+                required
+              />
+            </div>
+          </>
+        )}
 
         <div className="add-product__row">
           <div className="add-product__field">
@@ -239,6 +408,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
           </div>
         </div>
 
+        {kind === 'regular' && (
         <div className="add-product__opened">
           <label className="add-product__check">
             <input
@@ -296,6 +466,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             </>
           )}
         </div>
+        )}
 
         <button className="add-product__submit" type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Add product'}

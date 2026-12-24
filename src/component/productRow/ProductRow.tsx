@@ -11,7 +11,7 @@ import {
   addDays,
 } from '../../libs/dates'
 import { friendlyError } from '../../libs/errors'
-import { placeLabel } from '../../libs/places'
+import { placeLabel, isCookingItem } from '../../libs/places'
 import type { Product } from '../../store/productStore'
 
 type Props = {
@@ -33,7 +33,8 @@ const WASTE_REASONS = [
 ]
 
 const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
-  const { id, name, expiryDate, department, storage, quantity, unit, openedAt, useBy } = product
+  const { id, name, expiryDate, department, storage, quantity, unit, openedAt, useBy, producedAt, producedBy } = product
+  const placeText = `${isCookingItem(product) ? 'Cooking · ' : ''}${placeLabel(storage)}`
 
   // Считаем по меньшей дате: оригинальный срок или «использовать до» после вскрытия
   const dueDate = effectiveExpiry(product)
@@ -135,8 +136,14 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
       <div className="row__main">
         <b className="row__name">{name}</b>
         <span className="row__place">
-          {department} · {placeLabel(storage)} · {quantity} {unit}
+          {department} · {placeText} · {quantity} {unit}
         </span>
+        {producedAt && (
+          <span className="row__opened">
+            Produced {formatDate(producedAt)}
+            {producedBy ? ` · by ${producedBy}` : ''}
+          </span>
+        )}
         {useBy && openedAt && (
           <span className="row__opened">
             Opened {formatDate(openedAt)} · use by {formatDate(useBy)}
@@ -175,7 +182,7 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
                 {name}
               </h3>
               <p className="sheet__meta">
-                {department} · {placeLabel(storage)} · {quantity} {unit} · original expiry {formatDate(expiryDate)}
+                {department} · {placeText} · {quantity} {unit} · original expiry {formatDate(expiryDate)}
               </p>
 
               {error && (
