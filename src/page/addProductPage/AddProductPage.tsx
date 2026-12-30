@@ -1,7 +1,7 @@
 
 import './AddProductPage.scss'
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import useProductStore from '../../store/productStore'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DEPARTMENTS, isDepartment } from '../../libs/departments'
@@ -67,6 +67,8 @@ const AddProductPage=() => {
     // Подсказки названий из уже внесённых продуктов
     type Known = { name: string }
     const [known, setKnown] = useState<Map<string, Known>>(new Map())
+    const [suggestOpen, setSuggestOpen] = useState(false)
+    const [activeIdx, setActiveIdx] = useState(-1)
     // Адрес возврата сохраняет выбранные вкладки
     const backQuery = new URLSearchParams()
     if (initialDept) backQuery.set('dept', initialDept)
@@ -116,6 +118,14 @@ const AddProductPage=() => {
     // Подсказка подставляет только название; остальные поля заполняются вручную
     function changeName(value: string) {
         setFormData({ ...formData, name: value })
+        setSuggestOpen(true) // список показываем только после ввода букв
+        setActiveIdx(-1)
+    }
+
+    function pickSuggestion(value: string) {
+        setFormData({ ...formData, name: value })
+        setSuggestOpen(false)
+        setActiveIdx(-1)
     }
 
     // Шаблоны готовых продуктов выбранного отдела
@@ -295,6 +305,40 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 }
 
 
+  // Подсказки: названия, содержащие введённые буквы; сначала те, что начинаются с них
+  const query = normalizeName(formData.name)
+  const suggestions =
+    kind === 'regular' && suggestOpen && query.length >= 1
+      ? [...known.values()]
+          .map((k) => k.name)
+          .filter((n) => {
+            const key = normalizeName(n)
+            return key.includes(query) && key !== query
+          })
+          .sort((a, b) => {
+            const aStart = normalizeName(a).startsWith(query) ? 0 : 1
+            const bStart = normalizeName(b).startsWith(query) ? 0 : 1
+            return aStart - bStart || a.localeCompare(b)
+          })
+          .slice(0, 6)
+      : []
+
+  function onNameKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
+    if (suggestions.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActiveIdx((i) => (i + 1) % suggestions.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiveIdx((i) => (i <= 0 ? suggestions.length - 1 : i - 1))
+    } else if (e.key === 'Enter' && activeIdx >= 0) {
+      e.preventDefault()
+      pickSuggestion(suggestions[activeIdx])
+    } else if (e.key === 'Escape') {
+      setSuggestOpen(false)
+    }
+  }
+
   const expiryField = (
         <div className="add-product__field">
           <label htmlFor="expiry">Expiry date</label>
@@ -375,25 +419,44 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 
         <div className="add-product__field">
           <label htmlFor="name">Product name</label>
-          <input
-            value={formData.name}
-            onChange={(e) => changeName(e.target.value)}
-            type="text"
-            id="name"
-            name="name"
-            list="known-names"
-            autoComplete="off"
-            placeholder="e.g. Chicken breast"
-            required
-          />
-          <datalist id="known-names">
-            {[...known.values()]
-              .map((k) => k.name)
-              .sort((a, b) => a.localeCompare(b))
-              .map((n) => (
-                <option key={n} value={n} />
-              ))}
-          </datalist>
+          <div className="add-product__suggest">
+            <input
+              value={formData.name}
+              onChange={(e) => changeName(e.target.value)}
+              onKeyDown={onNameKeyDown}
+              onBlur={() => setSuggestOpen(false)}
+              type="text"
+              id="name"
+              name="name"
+              autoComplete="off"
+              aria-autocomplete="list"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="name-suggestions"
+              placeholder="e.g. Chicken breast"
+              required
+            />
+            {suggestions.length > 0 && (
+              <ul
+                className="add-product__suggest-list"
+                id="name-suggestions"
+                role="listbox"
+                // не даём полю потерять фокус до нажатия на подсказку
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                {suggestions.map((n, i) => (
+                  <li
+                    key={n}
+                    role="option"
+                    aria-selected={i === activeIdx}
+                    className={`add-product__suggest-item ${i === activeIdx ? 'add-product__suggest-item--on' : ''}`}
+                    onClick={() => pickSuggestion(n)}
+                  >
+                    {n}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
         {kind === 'regular' && expiryField}

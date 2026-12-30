@@ -131,6 +131,42 @@ $heading-font: "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
       transform: scale(0.99);
     }
   }
+  &__suggest {
+    position: relative;
+  }
+
+  &__suggest-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin: 4px 0 0;
+    padding: 4px 0;
+    list-style: none;
+    background: #fff;
+    border: 1px solid #cbd3d7;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(20, 35, 43, 0.15);
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  &__suggest-item {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    font-size: 16px;
+    color: var(--steel);
+    cursor: pointer;
+
+    &--on,
+    &:hover {
+      background: #eef2f4;
+    }
+  }
+
   &__legend {
     font-family: $heading-font;
     font-size: 14px;
