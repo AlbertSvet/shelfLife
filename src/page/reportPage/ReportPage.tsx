@@ -1,7 +1,8 @@
 import './ReportPage.scss'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../supa/supabase'
-import { DEPARTMENTS } from '../../libs/departments'
+import { DEPARTMENTS, allowedDepartments } from '../../libs/departments'
+import useProfileStore from '../../store/profileStore'
 import { friendlyError } from '../../libs/errors'
 import { formatDate } from '../../libs/dates'
 
@@ -83,15 +84,25 @@ export default function ReportPage() {
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Отчёт только по отделам аккаунта (админ видит все); в базе то же ограничивают правила доступа
+  const profile = useProfileStore((state) => state.profile)
+  const allowedKey = allowedDepartments(profile?.departments).join(',')
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     const { from, to } = bounds(period)
+    const allowed = allowedKey ? allowedKey.split(',') : []
+    if (allowed.length === 0) {
+      setRows([])
+      setLoading(false)
+      return
+    }
     const { data, error: err } = await supabase
       .from('products')
       .select('id, name, department, quantity, unit, status, reason, closed_at')
       .eq('status', 'wasted')
+      .in('department', allowed)
       .gte('closed_at', `${from}T00:00:00${TZ}`)
       .lt('closed_at', `${to}T00:00:00${TZ}`)
       .order('closed_at', { ascending: false })
@@ -108,7 +119,7 @@ export default function ReportPage() {
       )
     }
     setLoading(false)
-  }, [period])
+  }, [period, allowedKey])
 
   useEffect(() => {
     load()
@@ -176,6 +187,7 @@ export default function ReportPage() {
             </div>
           </section>
 
+          {allowedKey.includes(',') && (
           <section className="report__block">
             <h2 className="report__h">By department</h2>
             <table className="report__table">
@@ -195,6 +207,7 @@ export default function ReportPage() {
               </tbody>
             </table>
           </section>
+          )}
 
           <section className="report__block">
             <h2 className="report__h">Wasted items</h2>
