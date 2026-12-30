@@ -10,6 +10,11 @@ import { formatDate, todayStr, addDays, calcExpiry } from '../../libs/dates'
 import { supabase } from '../../supa/supabase'
 import { friendlyError } from '../../libs/errors'
 
+// 'Olive   Oil ' и 'olive oil' считаем одним названием
+function normalizeName(value: string): string {
+    return value.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
 type Template = {
     id: string
     name: string
@@ -44,13 +49,24 @@ const AddProductPage=() => {
     const [templates, setTemplates] = useState<Template[]>([])
     const [templateId, setTemplateId] = useState('')
     const [producedOn, setProducedOn] = useState(todayStr())
-    const [preparedBy, setPreparedBy] = useState(() => {
+    // Имя сотрудника запоминается на устройстве (один пароль на всех, поэтому имя вводится вручную)
+    const storedName = (() => {
         try {
-            return localStorage.getItem('shelflife.preparedBy') ?? ''
+            return (
+                localStorage.getItem('shelflife.userName') ??
+                localStorage.getItem('shelflife.preparedBy') ??
+                ''
+            )
         } catch {
             return ''
         }
-    })
+    })()
+    const [preparedBy, setPreparedBy] = useState(storedName)
+    const [addedBy, setAddedBy] = useState(storedName)
+
+    // Подсказки названий из уже внесённых продуктов
+    type Known = { name: string }
+    const [known, setKnown] = useState<Map<string, Known>>(new Map())
     // Адрес возврата сохраняет выбранные вкладки
     const backQuery = new URLSearchParams()
     if (initialDept) backQuery.set('dept', initialDept)
@@ -66,6 +82,41 @@ const AddProductPage=() => {
         quantity: '',
         unit: 'kg'
         })
+
+    // Названия обычных продуктов (самое свежее написание). Закрытые тоже учитываются.
+    useEffect(() => {
+        if (kind !== 'regular') return
+        let cancelled = false
+        supabase
+            .from('products')
+            .select('name')
+            .eq('kind', 'regular')
+            .order('created_at', { ascending: false })
+            .limit(1500)
+            .then(({ data, error }) => {
+                if (cancelled) return
+                if (error) {
+                    console.error('Error loading names:', error.message)
+                    return
+                }
+                const map = new Map<string, Known>()
+                for (const row of data ?? []) {
+                    const key = normalizeName(row.name)
+                    if (key && !map.has(key)) {
+                        map.set(key, { name: row.name })
+                    }
+                }
+                setKnown(map)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [kind])
+
+    // Подсказка подставляет только название; остальные поля заполняются вручную
+    function changeName(value: string) {
+        setFormData({ ...formData, name: value })
+    }
 
     // Шаблоны готовых продуктов выбранного отдела
     useEffect(() => {
@@ -151,6 +202,11 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 
     const isCooking = kind === 'cooking'
 
+    if (!isCooking && !addedBy.trim()) {
+        setFormError('Enter your name.')
+        return
+    }
+
     if (isCooking) {
         if (!['fridge', 'freezer'].includes(formData.storage)) {
             setFormError('Choose where it is stored: Fridge or Freezer.')
@@ -194,6 +250,9 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             openedAt: isOpened && !isCooking ? openedOn : null,
             useBy: isOpened && !isCooking ? useUntil : null,
             kind,
+            // Единое написание: если такое название уже есть, берём его
+            name: isCooking ? formData.name : (known.get(normalizeName(formData.name))?.name ?? formData.name.trim().replace(/\s+/g, ' ')),
+            addedBy: isCooking ? preparedBy.trim() : addedBy.trim(),
             producedAt: isCooking ? producedOn : null,
             producedBy: isCooking ? preparedBy.trim() : null
         }
@@ -214,13 +273,11 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         setUseUntil('')
         setTemplateId('')
         setProducedOn(todayStr())
-        // Имя запоминаем: один повар часто добавляет несколько заготовок подряд
-        if (isCooking) {
-            try {
-                localStorage.setItem('shelflife.preparedBy', preparedBy.trim())
-            } catch {
-                // без хранилища просто не запомним
-            }
+        // Имя запоминаем: один человек часто добавляет несколько продуктов подряд
+        try {
+            localStorage.setItem('shelflife.userName', (isCooking ? preparedBy : addedBy).trim())
+        } catch {
+            // без хранилища просто не запомним
         }
 
         setSuccessMessage('Product successfully added!')
@@ -320,13 +377,23 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
           <label htmlFor="name">Product name</label>
           <input
             value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            onChange={(e) => changeName(e.target.value)}
             type="text"
             id="name"
             name="name"
+            list="known-names"
+            autoComplete="off"
             placeholder="e.g. Chicken breast"
             required
           />
+          <datalist id="known-names">
+            {[...known.values()]
+              .map((k) => k.name)
+              .sort((a, b) => a.localeCompare(b))
+              .map((n) => (
+                <option key={n} value={n} />
+              ))}
+          </datalist>
         </div>
 
         {kind === 'regular' && expiryField}
@@ -407,6 +474,22 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             </select>
           </div>
         </div>
+
+        {kind === 'regular' && (
+          <div className="add-product__field">
+            <label htmlFor="addedBy">Your name (who adds it)</label>
+            <input
+              type="text"
+              id="addedBy"
+              value={addedBy}
+              maxLength={100}
+              placeholder="e.g. Albert S."
+              autoComplete="name"
+              onChange={(e) => setAddedBy(e.target.value)}
+              required
+            />
+          </div>
+        )}
 
         {kind === 'regular' && (
         <div className="add-product__opened">

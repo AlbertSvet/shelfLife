@@ -5,7 +5,8 @@ import DepartmentTabs from '../../component/departmentTabs/DepartmentTabs'
 import PlaceTabs from '../../component/placeTabs/PlaceTabs'
 import useProductStore from '../../store/productStore'
 import type { Product } from '../../store/productStore'
-import { getDaysLeft, effectiveExpiry } from '../../libs/dates'
+import { getDaysLeft, effectiveExpiry, formatDate, todayStr } from '../../libs/dates'
+import { copyText } from '../../libs/clipboard'
 import { ALL, DEPARTMENTS, isDepartment } from '../../libs/departments'
 import { PLACES, isPlace, isCookingItem } from '../../libs/places'
 import { useEffect, useState } from 'react'
@@ -20,6 +21,7 @@ export default function HomePage() {
 
   const closeProduct = useProductStore((state) => state.closeProduct)
   const openProduct = useProductStore((state) => state.openProduct)
+  const updateQuantity = useProductStore((state) => state.updateQuantity)
 
   // Выбранные вкладки хранятся в адресе: /?dept=IRD&place=fridge
   const [params, setParams] = useSearchParams()
@@ -92,6 +94,19 @@ export default function HomePage() {
       return days >= 0 && days <= 5
     })
     .sort(byDate)
+
+  // Кнопка «Copy list»: название, количество и срок для продуктов «в течение 5 дней»
+  const [copyState, setCopyState] = useState<'' | 'ok' | 'fail'>('')
+
+  async function copySoon() {
+    const where = dept === ALL ? '' : ` (${DEPARTMENTS.find((d) => d.id === dept)?.label ?? dept})`
+    const lines = soon.map(
+      (p) => `- ${p.name} · ${p.quantity} ${p.unit} · until ${formatDate(effectiveExpiry(p))}`
+    )
+    const text = `Expiring within 5 days${where}, ${formatDate(todayStr())}\n${lines.join('\n')}`
+    setCopyState((await copyText(text)) ? 'ok' : 'fail')
+    setTimeout(() => setCopyState(''), 2500)
+  }
 
   const good = visible.filter((p) => getDaysLeft(effectiveExpiry(p)) > 5).sort(byDate)
 
@@ -189,7 +204,7 @@ export default function HomePage() {
                       key={p.id}
                       product={p}
                       onRefresh={fetchProducts}
-                      onClose={closeProduct} onOpen={openProduct}
+                      onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity}
                     />
                   ))}
                 </section>
@@ -201,16 +216,21 @@ export default function HomePage() {
                 <section className="home__block">
                   <h3 className="home__group">Expired – remove or check</h3>
                   {expired.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} />
                   ))}
                 </section>
               )}
 
               {soon.length > 0 && (
                 <section className="home__block">
-                  <h3 className="home__group">Expiring within 5 days</h3>
+                  <div className="home__group-head">
+                    <h3 className="home__group">Expiring within 5 days</h3>
+                    <button type="button" className="home__copy" onClick={copySoon}>
+                      {copyState === 'ok' ? 'Copied ✓' : copyState === 'fail' ? 'Copy failed' : 'Copy list'}
+                    </button>
+                  </div>
                   {soon.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} />
                   ))}
                 </section>
               )}
@@ -219,7 +239,7 @@ export default function HomePage() {
                 <section className="home__block">
                   <h3 className="home__group">All good</h3>
                   {good.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} />
                   ))}
                 </section>
               )}

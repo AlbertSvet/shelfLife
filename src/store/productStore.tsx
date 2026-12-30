@@ -58,14 +58,17 @@ export type Product = {
     kind: 'regular' | 'cooking'
     producedAt: string | null
     producedBy: string | null
+    createdAt: string | null
+    addedBy: string | null
 }
 
-type NewProduct = Omit<Product, 'id' | 'status' | 'closed_at' | 'closed_by' | 'reason' | 'openedAt' | 'useBy' | 'kind' | 'producedAt' | 'producedBy'> & {
+type NewProduct = Omit<Product, 'id' | 'status' | 'closed_at' | 'closed_by' | 'reason' | 'openedAt' | 'useBy' | 'kind' | 'producedAt' | 'producedBy' | 'createdAt' | 'addedBy'> & {
     openedAt?: string | null
     useBy?: string | null
     kind?: 'regular' | 'cooking'
     producedAt?: string | null
     producedBy?: string | null
+    addedBy?: string | null
 }
 
 type ProductState = {
@@ -75,6 +78,7 @@ type ProductState = {
     removeProduct: (id: string) => Promise<void>,
     closeProduct: (id: string, status: 'used' | 'wasted', reason: string | null) => Promise<void>
     openProduct: (id: string, openedAt: string, useBy: string) => Promise<void>
+    updateQuantity: (id: string, quantity: number) => Promise<void>
 }
 
 const useProductStore = create<ProductState>((set) => ({
@@ -106,7 +110,9 @@ const useProductStore = create<ProductState>((set) => ({
             useBy: item.use_by_after_open ?? null,
             kind: item.kind ?? 'regular',
             producedAt: item.produced_at ?? null,
-            producedBy: item.produced_by ?? null
+            producedBy: item.produced_by ?? null,
+            createdAt: item.created_at ?? null,
+            addedBy: item.added_by ?? null
         }))
 
         set({ products })
@@ -127,7 +133,8 @@ const useProductStore = create<ProductState>((set) => ({
                 use_by_after_open: product.useBy ?? null,
                 kind: product.kind ?? 'regular',
                 produced_at: product.producedAt ?? null,
-                produced_by: product.producedBy ?? null
+                produced_by: product.producedBy ?? null,
+                added_by: product.addedBy ?? null
             })
             .select()
             .single()
@@ -155,7 +162,9 @@ const useProductStore = create<ProductState>((set) => ({
                     useBy: data.use_by_after_open ?? null,
                     kind: data.kind ?? 'regular',
                     producedAt: data.produced_at ?? null,
-                    producedBy: data.produced_by ?? null
+                    producedBy: data.produced_by ?? null,
+                    createdAt: data.created_at ?? null,
+                    addedBy: data.added_by ?? null
                 }
             ]
         }))
@@ -241,6 +250,32 @@ const useProductStore = create<ProductState>((set) => ({
             )
         }))
     },
+
+    updateQuantity: async (id, quantity) => {
+        const { data, error } = await supabase
+            .from('products')
+            .update({ quantity })
+            .eq('id', id)
+            .eq('status', 'active')
+            .select()
+            .maybeSingle()
+
+        if (error) {
+            throw error
+        }
+
+        if (!data) {
+            throw new Error('This product was already closed by someone else.')
+        }
+
+        set((state) => ({
+            products: state.products.map((product) =>
+                product.id === id
+                    ? { ...product, quantity: Number(data.quantity) }
+                    : product
+            )
+        }))
+    }
 }))
 
 export default useProductStore

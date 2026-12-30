@@ -22,18 +22,23 @@ type Props = {
     reason: string | null
   ) => Promise<void>
   onOpen: (id: string, openedAt: string, useBy: string) => Promise<void>
+  onQuantity: (id: string, quantity: number) => Promise<void>
   onRefresh: () => Promise<void>
 }
 
-type Step = 'menu' | 'used' | 'waste' | 'open'
+type Step = 'menu' | 'used' | 'waste' | 'open' | 'qty'
 
 const WASTE_REASONS = [
   { id: 'expired', label: 'Expired' },
   { id: 'damaged', label: 'Damaged' },
 ]
 
-const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
-  const { id, name, expiryDate, department, storage, quantity, unit, openedAt, useBy, producedAt, producedBy } = product
+const ProductRow = ({ product, onClose, onOpen, onQuantity, onRefresh }: Props) => {
+  const { id, name, expiryDate, department, storage, quantity, unit, openedAt, useBy, producedAt, producedBy, createdAt, addedBy } = product
+  // Дата добавления по времени Катара: 22.12.2026
+  const addedOn = createdAt
+    ? new Date(createdAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Qatar' }).split('/').join('.')
+    : ''
   const placeText = `${isCookingItem(product) ? 'Cooking · ' : ''}${placeLabel(storage)}`
 
   // Считаем по меньшей дате: оригинальный срок или «использовать до» после вскрытия
@@ -50,6 +55,7 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
   const [stale, setStale] = useState(false)
   const [openedOn, setOpenedOn] = useState(todayStr())
   const [useUntil, setUseUntil] = useState('')
+  const [qty, setQty] = useState(String(quantity))
   const dialogRef = useRef<HTMLDivElement>(null)
 
   const big = isExpired ? 'Expired' : formatDate(dueDate)
@@ -64,6 +70,7 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
     setReason(isExpired ? 'expired' : 'damaged')
     setOpenedOn(openedAt ?? todayStr())
     setUseUntil(useBy ?? '')
+    setQty(String(quantity))
     setOpen(true)
   }
 
@@ -116,6 +123,32 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
     }
   }
 
+  async function saveQuantity() {
+    setError('')
+    const value = Number(qty.replace(',', '.'))
+    if (!Number.isFinite(value) || value <= 0) {
+      setError('Enter a quantity greater than 0. To remove the product use Used or Wasted.')
+      return
+    }
+    if (value === quantity) {
+      setStep('menu')
+      setOpen(false)
+      return
+    }
+    setBusy(true)
+    try {
+      await onQuantity(id, value)
+      setBusy(false)
+      setStep('menu')
+      setOpen(false)
+    } catch (e) {
+      const message = friendlyError(e)
+      if (/already closed/i.test(message)) setStale(true)
+      setError(message)
+      setBusy(false)
+    }
+  }
+
   // Фокус на панель при открытии
   useEffect(() => {
     if (open) dialogRef.current?.focus()
@@ -138,6 +171,11 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
         <span className="row__place">
           {department} · {placeText} · {quantity} {unit}
         </span>
+        {addedBy && !producedAt && (
+          <span className="row__opened">
+            Added {addedOn ? `${addedOn} ` : ''}by {addedBy}
+          </span>
+        )}
         {producedAt && (
           <span className="row__opened">
             Produced {formatDate(producedAt)}
@@ -217,6 +255,13 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
                   <button
                     type="button"
                     className="sheet__btn"
+                    onClick={() => setStep('qty')}
+                  >
+                    Change quantity
+                  </button>
+                  <button
+                    type="button"
+                    className="sheet__btn"
                     onClick={() => setStep('waste')}
                   >
                     Wasted
@@ -243,6 +288,41 @@ const ProductRow = ({ product, onClose, onOpen, onRefresh }: Props) => {
                     onClick={() => confirm('used')}
                   >
                     {busy ? 'Saving…' : 'Yes, mark as used'}
+                  </button>
+                  <button
+                    type="button"
+                    className="sheet__btn sheet__btn--ghost"
+                    disabled={busy}
+                    onClick={() => setStep('menu')}
+                  >
+                    Back
+                  </button>
+                </>
+              )}
+
+              {step === 'qty' && (
+                <>
+                  <label className="sheet__field">
+                    New quantity ({unit})
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0.01"
+                      step="0.01"
+                      value={qty}
+                      onChange={(e) => setQty(e.target.value)}
+                    />
+                  </label>
+                  <p className="sheet__hint">
+                    Currently {quantity} {unit}. When nothing is left use Used or Wasted.
+                  </p>
+                  <button
+                    type="button"
+                    className="sheet__btn sheet__btn--primary"
+                    disabled={busy}
+                    onClick={saveQuantity}
+                  >
+                    {busy ? 'Saving…' : 'Save'}
                   </button>
                   <button
                     type="button"
