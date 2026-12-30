@@ -7,7 +7,8 @@ import useProductStore from '../../store/productStore'
 import type { Product } from '../../store/productStore'
 import { getDaysLeft, effectiveExpiry, formatDate, todayStr } from '../../libs/dates'
 import { copyText } from '../../libs/clipboard'
-import { ALL, DEPARTMENTS, isDepartment } from '../../libs/departments'
+import { ALL, DEPARTMENTS, isDepartment, allowedDepartments } from '../../libs/departments'
+import useProfileStore from '../../store/profileStore'
 import { PLACES, isPlace, isCookingItem } from '../../libs/places'
 import { useEffect, useState } from 'react'
 
@@ -19,6 +20,12 @@ export default function HomePage() {
   const products = useProductStore((state) => state.products)
   const [groupByDepartment, setGroupByDepartment] = useState(false)
 
+  // Права аккаунта: какие отделы видит и может ли менять
+  const profile = useProfileStore((state) => state.profile)
+  const allowed = allowedDepartments(profile?.departments)
+  const canEdit = profile?.canEdit ?? false
+  const multi = allowed.length > 1
+
   const closeProduct = useProductStore((state) => state.closeProduct)
   const openProduct = useProductStore((state) => state.openProduct)
   const updateQuantity = useProductStore((state) => state.updateQuantity)
@@ -27,7 +34,13 @@ export default function HomePage() {
   const [params, setParams] = useSearchParams()
   const deptParam = params.get('dept')
   const placeParam = params.get('place')
-  const dept = isDepartment(deptParam) ? deptParam : ALL
+  // Аккаунт с одним отделом всегда в нём; остальные: из адреса или All
+  const dept =
+    isDepartment(deptParam) && allowed.includes(deptParam)
+      ? deptParam
+      : multi
+        ? ALL
+        : (allowed[0] ?? ALL)
   const place = isPlace(placeParam) ? placeParam : ALL
 
   function updateParams(nextDept: string, nextPlace: string) {
@@ -171,7 +184,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      <DepartmentTabs active={dept} onChange={changeDept} badges={badges} />
+      {multi && (
+        <DepartmentTabs
+          active={dept}
+          onChange={changeDept}
+          badges={badges}
+          allowed={allowed}
+          showAll
+        />
+      )}
       <PlaceTabs active={place} onChange={changePlace} badges={placeBadges} />
       
       {/* сортировка по отделам */}
@@ -204,7 +225,7 @@ export default function HomePage() {
                       key={p.id}
                       product={p}
                       onRefresh={fetchProducts}
-                      onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity}
+                      onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} readOnly={!canEdit}
                     />
                   ))}
                 </section>
@@ -216,7 +237,7 @@ export default function HomePage() {
                 <section className="home__block">
                   <h3 className="home__group">Expired – remove or check</h3>
                   {expired.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} readOnly={!canEdit} />
                   ))}
                 </section>
               )}
@@ -230,7 +251,7 @@ export default function HomePage() {
                     </button>
                   </div>
                   {soon.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} readOnly={!canEdit} />
                   ))}
                 </section>
               )}
@@ -239,7 +260,7 @@ export default function HomePage() {
                 <section className="home__block">
                   <h3 className="home__group">All good</h3>
                   {good.map((p) => (
-                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} />
+                    <ProductRow key={p.id} product={p} onRefresh={fetchProducts} onClose={closeProduct} onOpen={openProduct} onQuantity={updateQuantity} readOnly={!canEdit} />
                   ))}
                 </section>
               )}
@@ -255,11 +276,13 @@ export default function HomePage() {
 
     
 
-      <Link 
-        className="add-product__link"
-        to={addQuery ? `/add-product?${addQuery}` : '/add-product'}>
-          + Add Product
-      </Link>
+      {canEdit && (
+        <Link
+          className="add-product__link"
+          to={addQuery ? `/add-product?${addQuery}` : '/add-product'}>
+            + Add Product
+        </Link>
+      )}
     </div>
   )
 }

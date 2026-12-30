@@ -21,6 +21,15 @@
         gap: 14px;
     }
 
+    &__who {
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--mute);
+        font-size: 13px;
+    }
+
     &__link {
         color: var(--steel);
         font-size: 15px;

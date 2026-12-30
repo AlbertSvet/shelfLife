@@ -4,7 +4,7 @@
   padding: 0 20px 10px;
   overflow-x: auto; // на телефоне прокручивается
   scrollbar-width: none;
-
+  margin-top: 15px;
   &::-webkit-scrollbar {
     display: none;
   }

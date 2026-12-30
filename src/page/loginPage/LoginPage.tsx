@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import './LoginPage.scss'
 import { supabase } from '../../supa/supabase'
+import { toEmail } from '../../libs/auth'
 
 type Props = { onLogin: () => void }
 
@@ -51,7 +52,7 @@ export default function LoginPage({ onLogin }: Props) {
 
     try {
       const { error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: toEmail(email),
         password,
       })
 
@@ -81,16 +82,19 @@ export default function LoginPage({ onLogin }: Props) {
       </p>
 
       <form className="login__form" onSubmit={handleSubmit}>
-        <label htmlFor="email">Staff email</label>
+        <label htmlFor="email">Login</label>
         <input
           id="email"
-          type="email"
+          type="text"
+          inputMode="email"
+          autoCorrect="off"
+          spellCheck={false}
           value={email}
           onChange={(e) => {
             setEmail(e.target.value)
             setError('')
           }}
-          autoComplete="email"
+          autoComplete="username"
           autoCapitalize="none"
           required
         />

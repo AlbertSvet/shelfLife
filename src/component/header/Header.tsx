@@ -1,9 +1,11 @@
 import './header.scss'
 import { supabase } from '../../supa/supabase'
 import { Link, useNavigate } from 'react-router-dom'
+import useProfileStore from '../../store/profileStore'
 
 const Header = () => {
     const navigate = useNavigate()
+    const profile = useProfileStore((state) => state.profile)
 
     const handleLogout = async () => {
         const { error } = await supabase.auth.signOut()
@@ -23,6 +25,11 @@ const Header = () => {
             </Link>
 
             <nav className="header__nav">
+                {profile && (
+                    <span className="header__who">
+                        {profile.displayName ?? profile.departments.join(', ')}
+                    </span>
+                )}
                 <Link to="/report" className="header__link">Report</Link>
                 <button
                     className="header__logout"

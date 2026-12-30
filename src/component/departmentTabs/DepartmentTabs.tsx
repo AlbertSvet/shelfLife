@@ -5,11 +5,17 @@ type Props = {
   active: string
   onChange: (id: string) => void
   badges: Record<string, number> // сколько продуктов требуют внимания
+  allowed: string[] // какие отделы доступны аккаунту
+  showAll: boolean // нужна ли вкладка All
 }
 
-const tabs = [{ id: ALL, label: 'All' }, ...DEPARTMENTS]
+const DepartmentTabs = ({ active, onChange, badges, allowed, showAll }: Props) => {
+  const tabs = [
+    ...(showAll ? [{ id: ALL, label: 'All' }] : []),
+    ...DEPARTMENTS.filter((d) => allowed.includes(d.id)),
+  ]
 
-const DepartmentTabs = ({ active, onChange, badges }: Props) => (
+  return (
   <div className="dept-tabs" role="tablist" aria-label="Departments">
     {tabs.map((t) => (
       <button
@@ -25,6 +31,7 @@ const DepartmentTabs = ({ active, onChange, badges }: Props) => (
       </button>
     ))}
   </div>
-)
+  )
+}
 
 export default DepartmentTabs

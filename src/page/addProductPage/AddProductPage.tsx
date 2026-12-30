@@ -3,8 +3,9 @@ import './AddProductPage.scss'
 import { useEffect, useState } from 'react'
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import useProductStore from '../../store/productStore'
-import { Link, useSearchParams } from 'react-router-dom'
-import { DEPARTMENTS, isDepartment } from '../../libs/departments'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import useProfileStore from '../../store/profileStore'
+import { DEPARTMENTS, isDepartment, allowedDepartments } from '../../libs/departments'
 import { STORAGES, COOKING_STORAGES, isPlace } from '../../libs/places'
 import { formatDate, todayStr, addDays, calcExpiry } from '../../libs/dates'
 import { supabase } from '../../supa/supabase'
@@ -37,7 +38,16 @@ const AddProductPage=() => {
     // Отдел приходит из активного таба: /add-product?dept=IRD
     const [params] = useSearchParams()
     const deptParam = params.get('dept')
-    const initialDept = isDepartment(deptParam) ? deptParam : ''
+    // Права аккаунта: добавлять можно только в свои отделы
+    const profile = useProfileStore((state) => state.profile)
+    const allowed = allowedDepartments(profile?.departments)
+    const canEdit = profile?.canEdit ?? false
+    const initialDept =
+        isDepartment(deptParam) && allowed.includes(deptParam)
+            ? deptParam
+            : allowed.length === 1
+                ? allowed[0]
+                : ''
     const placeParam = params.get('place')
     // Вкладка Cooking items открывает форму готового продукта; остальные вкладки это место хранения
     const initialKind: 'regular' | 'cooking' = placeParam === 'cooking' ? 'cooking' : 'regular'
@@ -339,6 +349,10 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     }
   }
 
+if (!canEdit) {
+    return <Navigate to="/" replace />
+}
+
   const expiryField = (
         <div className="add-product__field">
           <label htmlFor="expiry">Expiry date</label>
@@ -383,12 +397,13 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
           <select 
             id="department" 
             required 
+            disabled={allowed.length === 1}
             name="department"
             value={formData.department}
             onChange={(e) => setFormData({ ...formData, department: e.target.value })}
           >
             <option value="" disabled>Select department</option>
-            {DEPARTMENTS.map((d) => (
+            {DEPARTMENTS.filter((d) => allowed.includes(d.id)).map((d) => (
               <option key={d.id} value={d.id}>{d.label}</option>
             ))}
           </select>

@@ -24,6 +24,7 @@ type Props = {
   onOpen: (id: string, openedAt: string, useBy: string) => Promise<void>
   onQuantity: (id: string, quantity: number) => Promise<void>
   onRefresh: () => Promise<void>
+  readOnly?: boolean // аккаунт «просмотр всех»: без кнопки Actions
 }
 
 type Step = 'menu' | 'used' | 'waste' | 'open' | 'qty'
@@ -33,7 +34,7 @@ const WASTE_REASONS = [
   { id: 'damaged', label: 'Damaged' },
 ]
 
-const ProductRow = ({ product, onClose, onOpen, onQuantity, onRefresh }: Props) => {
+const ProductRow = ({ product, onClose, onOpen, onQuantity, onRefresh, readOnly = false }: Props) => {
   const { id, name, expiryDate, department, storage, quantity, unit, openedAt, useBy, producedAt, producedBy, createdAt, addedBy } = product
   // Дата добавления по времени Катара: 22.12.2026
   const addedOn = createdAt
@@ -195,16 +196,18 @@ const ProductRow = ({ product, onClose, onOpen, onQuantity, onRefresh }: Props) 
         <small>{small}</small>
       </div>
 
-      <button
-        type="button"
-        className="row__action-btn"
-        onClick={openSheet}
-        aria-label={`Actions for ${name}`}
-      >
-        Actions
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          className="row__action-btn"
+          onClick={openSheet}
+          aria-label={`Actions for ${name}`}
+        >
+          Actions
+        </button>
+      )}
 
-      {open &&
+      {open && !readOnly &&
         createPortal(
           <div className="sheet__overlay" onClick={closeSheet}>
             <div
